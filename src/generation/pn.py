@@ -105,7 +105,7 @@ if __name__ == "__main__":
     import datetime
 
     async def main():
-        date = datetime.datetime(2026, 5, 21)
+        date = datetime.datetime(2026, 5, 21, tzinfo=datetime.timezone.utc)
 
         async with httpx.AsyncClient() as client:
             slots = await fetch_day_pn(client, date)
