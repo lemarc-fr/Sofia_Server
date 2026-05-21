@@ -1,0 +1,5 @@
+sofia.db
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
