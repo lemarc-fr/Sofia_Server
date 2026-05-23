@@ -1,5 +1,33 @@
 from __future__ import annotations
-
+"""
+{
+    "id": 890301,
+    "mrid": "48X000000000022A-ELXP-RMT-00148121",
+    "revision_number": 2,
+    "bmu_id": "T_HEYM11",
+    "participant_id": "BEGL001",
+    "asset_id": "T_HEYM11",
+    "asset_type": "",
+    "unavailability_type": "Planned",
+    "event_type": "Production unavailability",
+    "message_type": "UnavailabilitiesOfElectricityFacilities",
+    "message_heading": "REMIT Event ID 51367",
+    "fuel_type": "Nuclear",
+    "normal_capacity_mw": 610.0,
+    "available_capacity_mw": 498.0,
+    "unavailable_capacity_mw": 112.0,
+    "event_status": "Active",
+    "event_start_time": "2027-08-28T22:00:00Z",
+    "event_end_time": "2027-11-21T08:30:00Z",
+    "duration_uncertainty": "",
+    "cause": "Operational",
+    "related_information": "51367 : De-load for operational reasons",
+    "publish_time": "2026-05-15T13:37:52Z",
+    "created_time": "2026-05-15T13:36:45Z",
+    "outage_profile": "[{\"startTime\": \"2027-08-28T22:00:00Z\", \"endTime\": \"2027-11-21T08:30:00Z\", \"capacity\": 498.0}]",
+    "raw_json": "{\"id\": 890301, \"dataset\": \"REMIT\", \"mrid\": \"48X000000000022A-ELXP-RMT-00148121\", \"revisionNumber\": 2, \"publishTime\": \"2026-05-15T13:37:52Z\", \"createdTime\": \"2026-05-15T13:36:45Z\", \"messageType\": \"UnavailabilitiesOfElectricityFacilities\", \"messageHeading\": \"REMIT Event ID 51367\", \"eventType\": \"Production unavailability\", \"unavailabilityType\": \"Planned\", \"participantId\": \"BEGL001\", \"registrationCode\": \"48X000000000022A\", \"assetId\": \"T_HEYM11\", \"affectedUnit\": \"T_HEYM11\", \"affectedUnitEIC\": \"48W000000HEYM11C\", \"affectedArea\": \"N\", \"biddingZone\": \"10YGB----------A\", \"fuelType\": \"Nuclear\", \"normalCapacity\": 610.0, \"availableCapacity\": 498.0, \"unavailableCapacity\": 112.0, \"eventStatus\": \"Active\", \"eventStartTime\": \"2027-08-28T22:00:00Z\", \"eventEndTime\": \"2027-11-21T08:30:00Z\", \"cause\": \"Operational\", \"relatedInformation\": \"51367 : De-load for operational reasons\", \"outageProfile\": [{\"startTime\": \"2027-08-28T22:00:00Z\", \"endTime\": \"2027-11-21T08:30:00Z\", \"capacity\": 498.0}]}"
+  }
+"""
 import asyncio
 import json
 import logging
