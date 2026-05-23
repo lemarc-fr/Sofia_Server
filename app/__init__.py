@@ -17,7 +17,7 @@ from app.db.schemas import (
     RemitResponse,
 )
 from app.utils import BMU_IDS
-from app.scheduler import create_scheduler, run_backfill
+from app.scheduler import create_scheduler, run_backfill, refresh_remit
 
 logger = logging.getLogger(__name__)
 
@@ -26,21 +26,17 @@ def create_app() -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        # 1. Initialise les tables SQLite
         init_db()
         logger.info("[startup] Database initialised")
 
-        # 2. Backfill (PN historique + REMIT actifs)
         await run_backfill()
 
-        # 3. Démarre le scheduler des tâches périodiques
         scheduler = create_scheduler()
         scheduler.start()
         logger.info("[startup] Scheduler started — jobs: %s", scheduler.get_jobs())
 
-        yield  # ← l'application tourne ici
+        yield
 
-        # 4. Arrêt propre du scheduler
         scheduler.shutdown(wait=False)
         logger.info("[shutdown] Scheduler stopped")
 
@@ -110,5 +106,19 @@ def create_app() -> FastAPI:
         if not record:
             raise HTTPException(404, "REMIT not found")
         return record
+
+    @app.post("/remit/refresh", tags=["REMIT"])
+    async def force_refresh_remit():
+        """Force un re-fetch immédiat de tous les REMIT actifs depuis l'API Elexon.
+
+        Utile après un incident ou pour forcer une mise à jour sans attendre HH:00.
+        Retourne le nombre d'enregistrements sauvegardés.
+        """
+        try:
+            saved = await refresh_remit()
+        except Exception as exc:
+            logger.error("[route] force_refresh_remit failed: %s", exc, exc_info=True)
+            raise HTTPException(502, f"Fetch failed: {exc}") from exc
+        return {"saved": saved}
 
     return app
