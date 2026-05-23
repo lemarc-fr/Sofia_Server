@@ -113,7 +113,7 @@ def get_latest_pn_time(
     session: Session,
     bmu_ids: list[str],
 ) -> Optional[datetime]:
-    """Retourne la dernière timestamp PN disponible pour une liste de BMU."""
+    """Return the latest available PN timestamp for a list of BMUs."""
     statement = (
         select(func.max(col(PnRecord.time_from)))
         .where(PnRecord.bmu_id.in_(bmu_ids))
@@ -127,7 +127,7 @@ def get_generation_series(
     time_from: datetime,
     time_to: datetime,
 ) -> list[dict]:
-    """Retourne la génération agrégée (MW) par pas de temps."""
+    """Return aggregated generation (MW) per timestamp."""
     statement = (
         select(
             PnRecord.time_from,

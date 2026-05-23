@@ -1,4 +1,5 @@
 import base64
+import html
 import io
 from datetime import datetime, timedelta, timezone
 from typing import Optional
@@ -59,34 +60,34 @@ def _plot_base64(
     response_class=HTMLResponse,
     summary="Visualise Sofia PN generation (full + 48h zoom)",
     description=(
-        "Retourne un rapport HTML avec 2 graphes matplotlib de la production agrégée "
-        "des 4 BMU Sofia (T_SOFOW-11/12/21/22): période complète et zoom récent."
+        "Returns an HTML report with 2 matplotlib charts for aggregated generation of "
+        "the 4 Sofia BMUs (T_SOFOW-11/12/21/22): full period and recent zoom."
     ),
     responses={
         200: {
-            "description": "Rapport HTML avec les graphes encodés en base64.",
+            "description": "HTML report with base64-encoded charts.",
             "content": {"text/html": {}},
         },
-        400: {"description": "Requête invalide (from_date > to_date, zoom_hours invalide)."},
-        404: {"description": "Aucune génération disponible pour la période demandée."},
-        422: {"description": "to_date demandée trop récente (au-delà de la dernière donnée disponible)."},
+        400: {"description": "Invalid request (from_date > to_date, invalid zoom_hours)."},
+        404: {"description": "No generation data available for requested period."},
+        422: {"description": "Requested to_date is too recent (beyond latest available data)."},
     },
 )
 def visualise_pn_generation(
     session: SessionDep,
     from_date: datetime = Query(
         default=BACKFILL_START_DEFAULT,
-        description="Début de période (UTC). Par défaut: 2026-04-01T00:00:00Z.",
+        description="Period start (UTC). Default: 2026-04-01T00:00:00Z.",
     ),
     to_date: Optional[datetime] = Query(
         default=None,
-        description="Fin de période (UTC). Par défaut: dernière donnée disponible.",
+        description="Period end (UTC). Default: latest available data.",
     ),
     zoom_hours: int = Query(
         default=48,
         ge=1,
         le=168,
-        description="Fenêtre de zoom (en heures) sur la fin de série. Défaut: 48.",
+        description="Zoom window (hours) at end of series. Default: 48.",
     ),
 ):
     latest = crud.get_latest_pn_time(session, SOFIA_BMUS)
@@ -123,14 +124,18 @@ def visualise_pn_generation(
         zoom_hours=zoom_hours,
     )
 
+    generated_at = html.escape(datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"))
+    period_from = html.escape(from_utc.isoformat())
+    period_to = html.escape(to_utc.isoformat())
+
     html_content = f"""
     <html>
       <head><title>Sofia PN Generation Report</title></head>
       <body>
         <h1>Sofia Wind Farm Generation (PN)</h1>
-        <p>Report generated at: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S')} UTC</p>
+        <p>Report generated at: {generated_at} UTC</p>
         <p>BMUs: {", ".join(SOFIA_BMUS)}</p>
-        <p>Period: {from_utc.isoformat()} to {to_utc.isoformat()}</p>
+        <p>Period: {period_from} to {period_to}</p>
 
         <h2>Full period</h2>
         <img alt="Sofia full generation" src="data:image/png;base64,{full_img}" />

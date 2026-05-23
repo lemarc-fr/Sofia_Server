@@ -47,10 +47,10 @@ def get_remit(remit_id: int, session: SessionDep):
 
 @router.post("/refresh")
 async def force_refresh_remit():
-    """Force un re-fetch immédiat de tous les REMIT actifs depuis l'API Elexon.
+    """Force an immediate re-fetch of all active REMIT records from Elexon API.
 
-    Utile après un incident ou pour forcer une mise à jour sans attendre HH:00.
-    Retourne le nombre d'enregistrements sauvegardés.
+    Useful after an incident, or to force an update without waiting for HH:00.
+    Returns the number of persisted records.
     """
     try:
         saved = await refresh_remit()
@@ -58,4 +58,3 @@ async def force_refresh_remit():
         logger.error("[route] force_refresh_remit failed: %s", exc, exc_info=True)
         raise HTTPException(502, f"Fetch failed: {exc}") from exc
     return {"saved": saved}
-
