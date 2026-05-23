@@ -59,7 +59,7 @@ def _parse_remit_detail(rec: dict) -> dict:
         "id":                       int(rec.get("id") or 0),
         "mrid":                     rec.get("mrid") or "",
         "revision_number":          int(rec.get("revisionNumber") or 0),
-        "bmu_id":              MAP_BMU_TO_BMUT.get(rec.get("bmuId") or "", rec.get("bmuId") or ""),
+        "bmu_id":                   MAP_BMU_TO_BMUT.get(raw_unit, raw_unit),
         "participant_id":           rec.get("participantId") or "",
         "asset_id":                 rec.get("assetId") or "",
         "asset_type":               rec.get("assetType") or "",
