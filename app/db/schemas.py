@@ -1,0 +1,121 @@
+"""Pydantic schemas pour validation et sérialisation API.
+
+Séparés des modèles SQLModel pour garder un contrôle fin sur ce qui
+est exposé (ex : raw_json exclu des réponses par défaut).
+"""
+
+from datetime import datetime
+from typing import Any, Optional
+from pydantic import BaseModel, field_validator
+
+from app.utils import BMU_IDS
+
+
+# ---------------------------------------------------------------------------
+# PN schemas
+# ---------------------------------------------------------------------------
+
+class PnBase(BaseModel):
+    bmu_id: str
+    time_from: datetime
+    time_to: datetime
+    settlement_period: int
+    level_mw: float
+    source: str = "pn"
+
+    @field_validator("bmu_id")
+    @classmethod
+    def bmu_id_must_be_known(cls, v: str) -> str:
+        if v not in BMU_IDS:
+            raise ValueError(f"bmu_id '{v}' not in allowed list: {BMU_IDS}")
+        return v
+
+
+class PnCreate(PnBase):
+    """Payload entrant pour upsert."""
+    pass
+
+
+class PnResponse(PnBase):
+    """Réponse API."""
+    model_config = {"from_attributes": True}
+
+
+class PnDateRange(BaseModel):
+    oldest: Optional[datetime]
+    latest: Optional[datetime]
+
+
+class PnLatestSettlementPeriod(BaseModel):
+    bmu_id: str
+    settlement_period: Optional[int]
+    time_from: Optional[datetime]
+
+
+# ---------------------------------------------------------------------------
+# REMIT schemas
+# ---------------------------------------------------------------------------
+
+class RemitBase(BaseModel):
+    id: int
+    mrid: str
+    revision_number: int = 0
+    bmu_id: str
+    participant_id: str = ""
+    asset_id: str = ""
+    asset_type: str = ""
+    unavailability_type: str = ""
+    event_type: str = ""
+    message_type: str = ""
+    message_heading: str = ""
+    fuel_type: str = ""
+    normal_capacity_mw: Optional[float] = None
+    available_capacity_mw: Optional[float] = None
+    unavailable_capacity_mw: Optional[float] = None
+    event_status: str = ""
+    event_start_time: Optional[datetime] = None
+    event_end_time: Optional[datetime] = None
+    duration_uncertainty: str = ""
+    cause: str = ""
+    related_information: str = ""
+    publish_time: Optional[datetime] = None
+    created_time: Optional[datetime] = None
+    outage_profile: str = ""
+    raw_json: str = ""
+
+    @field_validator("bmu_id")
+    @classmethod
+    def bmu_id_must_be_known(cls, v: str) -> str:
+        if v not in BMU_IDS:
+            raise ValueError(f"bmu_id '{v}' not in allowed list: {BMU_IDS}")
+        return v
+
+
+class RemitCreate(RemitBase):
+    pass
+
+
+class RemitResponse(BaseModel):
+    """Réponse API — raw_json exclu pour alléger."""
+    id: int
+    mrid: str
+    revision_number: int
+    bmu_id: str
+    participant_id: str
+    asset_id: str
+    unavailability_type: str
+    event_type: str
+    message_heading: str
+    fuel_type: str
+    normal_capacity_mw: Optional[float]
+    available_capacity_mw: Optional[float]
+    unavailable_capacity_mw: Optional[float]
+    event_status: str
+    event_start_time: Optional[datetime]
+    event_end_time: Optional[datetime]
+    cause: str
+    related_information: str
+    publish_time: Optional[datetime]
+    outage_profile: str
+
+    model_config = {"from_attributes": True}
