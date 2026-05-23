@@ -8,7 +8,7 @@ from pathlib import Path
 
 import aiosqlite
 
-from src.utils import format_iso_z
+from app.utils import format_iso_z
 
 DB_PATH: str = os.environ.get(
     "SOFIA_DB_PATH", str(Path(__file__).parent / "sofia.db")

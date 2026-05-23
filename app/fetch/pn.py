@@ -19,7 +19,7 @@ import json
 from datetime import datetime
 import httpx
 
-from src.utils import INSIGHTS_BASE, BMU_IDS, BACKFILL_START, _UK_TZ
+from app.utils import INSIGHTS_BASE, BMU_IDS, BACKFILL_START, _UK_TZ
 
 _REQUEST_DELAY = 0.5
 

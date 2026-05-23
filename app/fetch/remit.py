@@ -9,7 +9,7 @@ from typing import Literal
 
 import httpx
 
-from src.utils import  INSIGHTS_BASE, BMU_IDS
+from app.utils import  INSIGHTS_BASE, BMU_IDS
 
 log = logging.getLogger(__name__)
 
