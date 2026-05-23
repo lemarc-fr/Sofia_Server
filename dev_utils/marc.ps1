@@ -1,7 +1,8 @@
-$racine = "C:\Users\marcb\PycharmProjects\mon_site\webpack_src\sat"
-$dossierSortie = "C:\Users\marcb\PycharmProjects\mon_site\dev_utils"
+﻿$racine = "C:\Users\marcb\PycharmProjects\SofiaServer"
+$dossierSortie = "$racine\dev_utils"
 $profondeur = -1   # -1 = pas de limite, 1 = un seul niveau
 $dossiersIgnores = @("node_modules", ".git", "__pycache__", ".venv", 'dev_utils', '.idea', '.ruff_cache')
+$extensionsAutorisees = @(".py")
 
 function Generate-Tree {
     param (
@@ -48,9 +49,6 @@ function Generate-Concatenation {
         [string]$RootPath,
         [string]$OutputFile,
         [int]$MaxDepth = -1
-    )
-    $extensionsAutorisees = @(
-       ".pyazeazeaz", ".js", ".json"
     )
 
     if (-not (Test-Path $RootPath)) {
