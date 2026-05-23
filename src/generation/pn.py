@@ -1,40 +1,14 @@
-# TODO : fix : the script begins one hour earlier than expected
-"""Fetch near-real-time generation data from Elexon PN endpoint."""
-"""
-PS C:\Users\STUDOC\Downloads\Sofia_Server> & .\.venv\Scripts\python.exe -m src.generation.pn                                                                            
-{
-  "bmu_id": "T_HEYM11",
-  "time_from": "2026-05-21T23:00:00Z",
-  "time_to": "2026-05-21T23:30:00Z",
-  "level_mw": 495.0,
-  "source": "pn"
-}{
-  "bmu_id": "T_SOFOW-22",
-  "time_from": "2026-05-22T14:30:00Z",
-  "time_to": "2026-05-22T15:00:00Z",
-  "level_mw": 0.0,
-  "source": "pn"
-}
-PS C:\Users\STUDOC\Downloads\Sofia_Server> 
-"""
-from __future__ import annotations
-
 import asyncio
 import json
 import logging
-import sys
 from datetime import datetime
-import zoneinfo
-
 import httpx
 
-from src.utils import INSIGHTS_BASE, BMU_IDS
+from src.utils import INSIGHTS_BASE, BMU_IDS, BACKFILL_START, _UK_TZ
+
 log = logging.getLogger(__name__)
 
 _REQUEST_DELAY = 0.5
-
-_UK_TZ = zoneinfo.ZoneInfo("Europe/London")
-
 
 # ── Parser ────────────────────────────────────────────────────────────────────
 
@@ -48,10 +22,12 @@ def _parse_pn(data: list[dict]) -> list[dict]:
             "bmu_id":    bmu,
             "time_from": rec["timeFrom"],
             "time_to":   rec["timeTo"],
+            "settlement_period": rec["settlementPeriod"],
             "level_mw":  float(rec.get("levelTo") or rec.get("levelFrom")),
             "source":    "pn",
         })
     return slots
+
 
 # ── Fetchers ──────────────────────────────────────────────────────────────────
 
@@ -60,26 +36,32 @@ async def fetch_period_pn(
         date: datetime,
         period: int,
 ) -> list[dict]:
-    resp = await client.get(
-        f"{INSIGHTS_BASE}/datasets/PN",
-        params={
+    params={
             "settlementDate":   date.astimezone(_UK_TZ).strftime("%Y-%m-%d"),
             "settlementPeriod": period,
             "bmUnit":           BMU_IDS,
             "format":           "json",
-        },
+        }
+    resp = await client.get(
+        f"{INSIGHTS_BASE}/datasets/PN",
+        params=params,
         timeout=20.0,
     )
+    try:
+        print(f"{params} -> {resp.json().get("data", [])[0]["timeFrom"]}")
+    except IndexError:
+        pass
     resp.raise_for_status()
     return _parse_pn(resp.json().get("data", []))
 
 async def fetch_day_pn(
         client: httpx.AsyncClient,
         date: datetime,
+        periodFrom:int = 1
 ) -> list[dict]:
     max_period = 50 
     slots: list[dict] = []
-    for period in range(1, max_period + 1):
+    for period in range(periodFrom, max_period + 1):
         try:
             slots.extend(await fetch_period_pn(client, date, period))
         except httpx.HTTPStatusError as exc:
@@ -89,17 +71,44 @@ async def fetch_day_pn(
         await asyncio.sleep(_REQUEST_DELAY)
     return slots
 
+async def fetch_large_pn(
+        client: httpx.AsyncClient,
+        dateFrom: datetime,
+        dateTo: datetime,
+    ):
+    params = {
+        "from": dateFrom.astimezone(_UK_TZ).strftime("%Y-%m-%d"),
+        "to": dateTo.astimezone(_UK_TZ).strftime("%Y-%m-%d"),
+        "bmUnit": BMU_IDS,
+    }
+    resp = await client.get(
+        f"{INSIGHTS_BASE}/datasets/PN/stream",
+        params=params,
+        timeout=20.0,
+    )
+    return _parse_pn(resp.json())
+
+async def fetch_pn_backfill(
+        client: httpx.AsyncClient,
+        dateTo: datetime,
+) -> list[dict]:
+    slots: list[dict] = []
+    slots.extend(await fetch_day_pn(client, BACKFILL_START, 3))
+    slots.extend(await fetch_large_pn(client, BACKFILL_START, dateTo))
+    slots.extend(await fetch_day_pn(client, dateTo))
+    slots.sort(key=lambda x: x["bmu_id"])
+    slots.sort(key=lambda x: x["time_from"])
+    return slots
+
 if __name__ == "__main__":
     import httpx
     import datetime
 
     async def main():
-        date = datetime.datetime(2026, 5, 22, tzinfo=datetime.timezone.utc)
+        date = datetime.datetime(2026, 5, 23, tzinfo=datetime.timezone.utc)
 
         async with httpx.AsyncClient() as client:
-            slots = await fetch_day_pn(client, date)
-        
-        json.dump(slots[0], sys.stdout, indent=2, ensure_ascii=False)
-        json.dump(slots[-1], sys.stdout, indent=2, ensure_ascii=False)
+            slots = await fetch_pn_backfill(client, date)
+        print(json.dumps(slots, indent=2))
 
     asyncio.run(main())
