@@ -1,0 +1,143 @@
+import base64
+import io
+from datetime import datetime, timedelta, timezone
+from typing import Optional
+
+import matplotlib.pyplot as plt
+from fastapi import APIRouter, HTTPException, Query
+from fastapi.responses import HTMLResponse
+
+from app.api.deps import SessionDep
+from app.db import crud
+from app.utils import BACKFILL_START_DEFAULT
+
+router = APIRouter(prefix="/visual", tags=["Visualisation"])
+
+SOFIA_BMUS = ["T_SOFOW-11", "T_SOFOW-12", "T_SOFOW-21", "T_SOFOW-22"]
+
+
+def _as_utc(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
+def _plot_base64(
+    generation: list[dict],
+    title: str,
+    end_time: datetime,
+    zoom_hours: Optional[int] = None,
+) -> str:
+    times = [row["time_from"] for row in generation]
+    values = [row["total_mw"] for row in generation]
+
+    plt.figure(figsize=(10, 5))
+    plt.plot(times, values, label="Generation (MW)")
+
+    if zoom_hours is not None:
+        start_zoom = end_time - timedelta(hours=zoom_hours)
+        plt.xlim(start_zoom, end_time)
+        plt.title(f"{title} - Last {zoom_hours} Hours")
+    else:
+        plt.title(title)
+
+    plt.xlabel("Time")
+    plt.ylabel("MW")
+    plt.grid(True)
+    plt.legend()
+    plt.tight_layout()
+
+    buf = io.BytesIO()
+    plt.savefig(buf, format="png")
+    plt.close()
+    buf.seek(0)
+    return base64.b64encode(buf.read()).decode("utf-8")
+
+
+@router.get(
+    "/pn",
+    response_class=HTMLResponse,
+    summary="Visualise Sofia PN generation (full + 48h zoom)",
+    description=(
+        "Retourne un rapport HTML avec 2 graphes matplotlib de la production agrégée "
+        "des 4 BMU Sofia (T_SOFOW-11/12/21/22): période complète et zoom récent."
+    ),
+    responses={
+        200: {
+            "description": "Rapport HTML avec les graphes encodés en base64.",
+            "content": {"text/html": {}},
+        },
+        400: {"description": "Requête invalide (from_date > to_date, zoom_hours invalide)."},
+        404: {"description": "Aucune génération disponible pour la période demandée."},
+        422: {"description": "to_date demandée trop récente (au-delà de la dernière donnée disponible)."},
+    },
+)
+def visualise_pn_generation(
+    session: SessionDep,
+    from_date: datetime = Query(
+        default=BACKFILL_START_DEFAULT,
+        description="Début de période (UTC). Par défaut: 2026-04-01T00:00:00Z.",
+    ),
+    to_date: Optional[datetime] = Query(
+        default=None,
+        description="Fin de période (UTC). Par défaut: dernière donnée disponible.",
+    ),
+    zoom_hours: int = Query(
+        default=48,
+        ge=1,
+        le=168,
+        description="Fenêtre de zoom (en heures) sur la fin de série. Défaut: 48.",
+    ),
+):
+    latest = crud.get_latest_pn_time(session, SOFIA_BMUS)
+    if latest is None:
+        raise HTTPException(404, "No Sofia generation data available")
+
+    latest_utc = _as_utc(latest)
+    from_utc = _as_utc(from_date)
+    to_utc = _as_utc(to_date) if to_date else latest_utc
+
+    if from_utc > to_utc:
+        raise HTTPException(400, "from_date must be before or equal to to_date")
+
+    if to_date and to_utc > latest_utc:
+        raise HTTPException(
+            422,
+            f"Requested to_date is too recent. Latest available generation is {latest_utc.isoformat()}",
+        )
+
+    generation = crud.get_generation_series(
+        session=session,
+        bmu_ids=SOFIA_BMUS,
+        time_from=from_utc,
+        time_to=to_utc,
+    )
+    if not generation:
+        raise HTTPException(404, "No Sofia generation data found for requested period")
+
+    full_img = _plot_base64(generation, "Sofia Wind Farm Generation", end_time=to_utc)
+    zoom_img = _plot_base64(
+        generation,
+        "Sofia Wind Farm Generation (Zoom)",
+        end_time=to_utc,
+        zoom_hours=zoom_hours,
+    )
+
+    html_content = f"""
+    <html>
+      <head><title>Sofia PN Generation Report</title></head>
+      <body>
+        <h1>Sofia Wind Farm Generation (PN)</h1>
+        <p>Report generated at: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S')} UTC</p>
+        <p>BMUs: {", ".join(SOFIA_BMUS)}</p>
+        <p>Period: {from_utc.isoformat()} to {to_utc.isoformat()}</p>
+
+        <h2>Full period</h2>
+        <img alt="Sofia full generation" src="data:image/png;base64,{full_img}" />
+
+        <h2>Zoom: last {zoom_hours} hours</h2>
+        <img alt="Sofia zoom generation" src="data:image/png;base64,{zoom_img}" />
+      </body>
+    </html>
+    """
+    return HTMLResponse(content=html_content)
