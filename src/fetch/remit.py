@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import sys
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 
@@ -17,23 +18,8 @@ _DETAIL_BATCH   = 50   # max messageIds par requête /remit bulk
 
 UnavailabilityType = Literal["Planned", "Unplanned", ""]
 
-# ── Parser ────────────────────────────────────────────────────────────────────
-
 def _parse_remit_detail(rec: dict) -> dict:
-    """
-    Parse un record tel que retourné par GET /remit ou GET /remit/{id}.
-    Champs de référence issus de la vraie réponse Swagger :
-      id, mrid, revisionNumber, publishTime, createdTime,
-      messageType, messageHeading, eventType, unavailabilityType,
-      participantId, assetId, assetType,
-      affectedUnit (= BMU), fuelType,
-      normalCapacity, availableCapacity, unavailableCapacity,
-      eventStatus, eventStartTime, eventEndTime,
-      durationUncertainty, cause, relatedInformation,
-      outageProfile (list)
-    """
     raw_unit = rec.get("affectedUnit") or ""
-
     return {
         "id":                       int(rec.get("id") or 0),
         "mrid":                     rec.get("mrid") or "",
@@ -63,9 +49,6 @@ def _parse_remit_detail(rec: dict) -> dict:
     }
 
 
-
-# ── Fetchers ──────────────────────────────────────────────────────────────────
-
 async def _list_remit_ids(
     client: httpx.AsyncClient,
     *,
@@ -75,13 +58,6 @@ async def _list_remit_ids(
     unavailability_type: UnavailabilityType = "",
     latest_revision_only: bool = True,
 ) -> list[dict]:
-    """
-    GET /remit/list/by-publish/stream
-    Retourne [{id, mrid, revisionNumber, publishTime, url}, ...]
-
-    Paramètres OBLIGATOIRES : from, to  (format libre, ex: "2026-05-14T00:00:00Z")
-    Filtre asset : assetId  (= T_SOFOW-11, pas bmUnit)
-    """
     params: dict = {
         "from":               from_dt,
         "to":                 to_dt,
@@ -98,18 +74,13 @@ async def _list_remit_ids(
         timeout=60.0,
     )
     resp.raise_for_status()
-    return resp.json()  # liste de stubs {id, mrid, ...}
-
+    return resp.json()
 
 async def _fetch_remit_details_bulk(
     client: httpx.AsyncClient,
     message_ids: list[int],
 ) -> list[dict]:
-    """
-    GET /remit?messageId=1&messageId=2&...
-    Retourne {"data": [...], "metadata": {...}}
-    On traite par batch de _DETAIL_BATCH pour éviter les URLs trop longues.
-    """
+
     all_records: list[dict] = []
 
     for i in range(0, len(message_ids), _DETAIL_BATCH):
@@ -135,12 +106,6 @@ async def _fetch_window(
     *,
     asset_ids: list[str] | None = None,
 ) -> list[dict]:
-    """
-    Fetch complet sur une fenêtre : discovery IDs → détails bulk.
-    Si asset_ids est fourni, on fait une passe par asset (l'API n'accepte
-    qu'un seul assetId à la fois sur le /stream).
-    Sinon on récupère tout sans filtre d'asset.
-    """
     stubs: list[dict] = []
 
     if asset_ids:
@@ -156,18 +121,12 @@ async def _fetch_window(
 
     if not stubs:
         return []
-
-    # Dédoublonnage sur id (plusieurs assets peuvent pointer le même message)
     ids = list({s["id"] for s in stubs})
     log.info("REMIT: %d unique IDs found in [%s, %s]", len(ids), from_dt.date(), to_dt.date())
-
     records = await _fetch_remit_details_bulk(client, ids)
     return [_parse_remit_detail(r) for r in records]
 
-
-# ── Tâches publiques ──────────────────────────────────────────────────────────
-
-async def fetch_active_remit() -> None:
+async def fetch_active_remit() -> list[dict]:
     """
     Récupère les notifications actives pour nos assets sur les 30 derniers jours.
     Filtre côté client sur event_end > now pour ne garder que les actifs.
@@ -181,9 +140,10 @@ async def fetch_active_remit() -> None:
     active = [
         r for r in rows
         if r["event_status"] not in ("Dismissed", "Inactive")
-           and (not r["event_end_time"] or r["event_end_time"] > now)
+           and (not r["event_end_time"] or r["event_end_time"] > now.strftime("%Y-%m-%d"))
     ]
     log.info("REMIT active: %d stored (/%d fetched)", len(active), len(rows))
+    return active
 
 # ── Test ──────────────────────────────────────────────────────────────────────
 
@@ -191,52 +151,11 @@ if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 
     async def _test() -> None:
-        now = datetime.now(timezone.utc)
-
-        print("\n=== TEST 1 : list IDs — 7 jours, T_SOFOW-11 ===")
-        async with httpx.AsyncClient() as client:
-            try:
-                stubs = await _list_remit_ids(
-                    client,
-                    from_dt=now - timedelta(days=7),
-                    to_dt=now,
-                    asset_id="T_SOFOW-11",
-                )
-                print(f"  {len(stubs)} stubs")
-                if stubs:
-                    print(f"  Exemple: {json.dumps(stubs[0], indent=2)}")
-            except Exception as e:
-                print(f"  ❌ {e}")
-
-        print("\n=== TEST 2 : list IDs — 7 jours, sans filtre asset ===")
-        async with httpx.AsyncClient() as client:
-            try:
-                stubs = await _list_remit_ids(
-                    client,
-                    from_dt=now - timedelta(days=7),
-                    to_dt=now,
-                )
-                print(f"  {len(stubs)} stubs (tous assets)")
-
-                if stubs:
-                    print("\n=== TEST 3 : generation détails batch (5 premiers) ===")
-                    ids = [s["id"] for s in stubs[:5]]
-                    records = await _fetch_remit_details_bulk(client, ids)
-                    print(f"  {len(records)} records détaillés")
-                    if records:
-                        r = records[0]
-                        print(f"  asset={r.get('assetId')}  unit={r.get('affectedUnit')}")
-                        print(f"  type={r.get('unavailabilityType')}  status={r.get('eventStatus')}")
-                        print(f"  start={r.get('eventStartTime')}  end={r.get('eventEndTime')}")
-                        print(f"  avail={r.get('availableCapacity')}MW / normal={r.get('normalCapacity')}MW")
-            except Exception as e:
-                print(f"  ❌ {e}")
-
-        print("\n=== TEST 4 : fetch_active_remit pour nos BMUs ===")
+        a = None
         try:
-            await fetch_active_remit()
-            print("  OK — voir les logs ci-dessus")
+            a = await fetch_active_remit()
         except Exception as e:
             print(f"  ❌ {e}")
-
+        a.sort(key=lambda r: r["event_start_time"])
+        json.dump(a, sys.stdout, indent=2, ensure_ascii=False)
     asyncio.run(_test())
