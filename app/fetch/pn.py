@@ -19,7 +19,7 @@ import json
 from datetime import datetime
 import httpx
 
-from app.utils import INSIGHTS_BASE, BMU_IDS, BACKFILL_START, _UK_TZ
+from app.utils import INSIGHTS_BASE, BMU_IDS, BACKFILL_START_DEFAULT, _UK_TZ
 
 _REQUEST_DELAY = 0.5
 
@@ -98,10 +98,11 @@ async def fetch_large_pn(
 async def fetch_pn_backfill(
         client: httpx.AsyncClient,
         dateTo: datetime,
+        dateFrom: datetime = BACKFILL_START_DEFAULT,
 ) -> list[dict]:
     slots: list[dict] = []
-    slots.extend(await fetch_day_pn(client, BACKFILL_START, 3))
-    slots.extend(await fetch_large_pn(client, BACKFILL_START, dateTo))
+    slots.extend(await fetch_day_pn(client, dateFrom, 3))
+    slots.extend(await fetch_large_pn(client, dateFrom, dateTo))
     slots.extend(await fetch_day_pn(client, dateTo))
     slots.sort(key=lambda x: x["bmu_id"])
     slots.sort(key=lambda x: x["time_from"])

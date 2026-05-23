@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 import zoneinfo
 from typing import Literal
 
-BACKFILL_START = datetime(2026, 4, 1, tzinfo=timezone.utc)
+BACKFILL_START_DEFAULT = datetime(2026, 4, 1, tzinfo=timezone.utc)
 INSIGHTS_BASE = "https://data.elexon.co.uk/bmrs/api/v1"
 
 BMU_IDS: list[str] = [
