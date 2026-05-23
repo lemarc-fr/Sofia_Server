@@ -46,13 +46,20 @@ _DETAIL_BATCH   = 50   # max messageIds par requête /remit bulk
 
 UnavailabilityType = Literal["Planned", "Unplanned", ""]
 
+MAP_BMU_TO_BMUT = {
+    "SOFWO-22": "T_SOFOW-22",
+    "SOFWO-21": "T_SOFOW-21",
+    "SOFWO-12": "T_SOFOW-12",
+    "SOFWO-11": "T_SOFOW-11",
+    "HEYM11":   "T_HEYM11",
+}
 def _parse_remit_detail(rec: dict) -> dict:
     raw_unit = rec.get("affectedUnit") or ""
     return {
         "id":                       int(rec.get("id") or 0),
         "mrid":                     rec.get("mrid") or "",
         "revision_number":          int(rec.get("revisionNumber") or 0),
-        "bmu_id": f"T_{raw_unit}" if raw_unit and not raw_unit.startswith("T_") else raw_unit,
+        "bmu_id":              MAP_BMU_TO_BMUT.get(rec.get("bmuId") or "", rec.get("bmuId") or ""),
         "participant_id":           rec.get("participantId") or "",
         "asset_id":                 rec.get("assetId") or "",
         "asset_type":               rec.get("assetType") or "",
