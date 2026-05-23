@@ -116,7 +116,7 @@ def visualise_pn_generation(
     if not generation:
         raise HTTPException(404, "No Sofia generation data found for requested period")
 
-    full_img = _plot_base64(generation, "Sofia Wind Farm Generation", end_time=to_utc)
+    full_img = _plot_base64(generation, "Sofia Wind Farm Generation (PN)", end_time=to_utc)
     zoom_img = _plot_base64(
         generation,
         "Sofia Wind Farm Generation (Zoom)",
@@ -127,6 +127,7 @@ def visualise_pn_generation(
     generated_at = html.escape(datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"))
     period_from = html.escape(from_utc.isoformat())
     period_to = html.escape(to_utc.isoformat())
+    zoom_hours_html = html.escape(str(zoom_hours))
 
     html_content = f"""
     <html>
@@ -140,7 +141,7 @@ def visualise_pn_generation(
         <h2>Full period</h2>
         <img alt="Sofia full generation" src="data:image/png;base64,{full_img}" />
 
-        <h2>Zoom: last {zoom_hours} hours</h2>
+        <h2>Zoom: last {zoom_hours_html} hours</h2>
         <img alt="Sofia zoom generation" src="data:image/png;base64,{zoom_img}" />
       </body>
     </html>
