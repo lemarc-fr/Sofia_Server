@@ -7,10 +7,8 @@ from datetime import datetime, timedelta, timezone
 from typing import Literal
 
 import httpx
-import aiosqlite
 
-from src.database.database import init_remit_db, upsert_remit, DB_PATH
-from src.utils import format_iso_z, parse_iso_z, INSIGHTS_BASE, BMU_IDS
+from src.utils import  INSIGHTS_BASE, BMU_IDS
 
 log = logging.getLogger(__name__)
 
@@ -85,8 +83,8 @@ async def _list_remit_ids(
     Filtre asset : assetId  (= T_SOFOW-11, pas bmUnit)
     """
     params: dict = {
-        "from":               format_iso_z(from_dt),
-        "to":                 format_iso_z(to_dt),
+        "from":               from_dt,
+        "to":                 to_dt,
         "latestRevisionOnly": str(latest_revision_only).lower(),
     }
     if asset_id:
@@ -174,7 +172,6 @@ async def fetch_active_remit() -> None:
     Récupère les notifications actives pour nos assets sur les 30 derniers jours.
     Filtre côté client sur event_end > now pour ne garder que les actifs.
     """
-    await init_remit_db()
     now   = datetime.now(timezone.utc)
     since = now - timedelta(days=30)
 
@@ -184,9 +181,8 @@ async def fetch_active_remit() -> None:
     active = [
         r for r in rows
         if r["event_status"] not in ("Dismissed", "Inactive")
-           and (not r["event_end_time"] or parse_iso_z(r["event_end_time"]) > now)
+           and (not r["event_end_time"] or r["event_end_time"] > now)
     ]
-    await upsert_remit(active)
     log.info("REMIT active: %d stored (/%d fetched)", len(active), len(rows))
 
 # ── Test ──────────────────────────────────────────────────────────────────────
