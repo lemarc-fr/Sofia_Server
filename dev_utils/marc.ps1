@@ -1,8 +1,12 @@
 ﻿$racine = "C:\Users\marcb\PycharmProjects\SofiaServer"
 $dossierSortie = "$racine\dev_utils"
 $profondeur = -1   # -1 = pas de limite, 1 = un seul niveau
-$dossiersIgnores = @("node_modules", ".git", "__pycache__", ".venv", 'dev_utils', '.idea', '.ruff_cache')
+$dossiersIgnores = @(".git", "__pycache__", ".venv", 'dev_utils', '.idea', "test")
 $extensionsAutorisees = @(".py")
+
+$PSDefaultParameterValues["Out-File:Encoding"] = "UTF8"
+$PSDefaultParameterValues["Set-Content:Encoding"] = "UTF8"
+$PSDefaultParameterValues["Add-Content:Encoding"] = "UTF8"
 
 function Generate-Tree {
     param (
@@ -48,7 +52,8 @@ function Generate-Concatenation {
     param (
         [string]$RootPath,
         [string]$OutputFile,
-        [int]$MaxDepth = -1
+        [int]$MaxDepth = -1,
+        [string]$arborescence
     )
 
     if (-not (Test-Path $RootPath)) {
@@ -62,7 +67,7 @@ function Generate-Concatenation {
     }
 
     # Créer un fichier vide
-    New-Item -ItemType File -Path $OutputFile -Force | Out-Null
+    Set-Content -Path $OutputFile -Value "" -Encoding UTF8 | Out-Null
 
     # Calcul de la profondeur de chaque fichier
     $rootDepth = ($RootPath.TrimEnd("\") -split '\\').Count
@@ -84,12 +89,13 @@ function Generate-Concatenation {
     }
 
     Write-Host "Nombre de fichiers à concaténer : $($fichiers.Count)" -ForegroundColor Cyan
-
+    Set-Content -Path $OutputFile -Value "=== Arborescence du projet ===`n$arborescence" -Encoding UTF8
     foreach ($fichier in $fichiers) {
         $cheminRelatif = $fichier.FullName.Substring($RootPath.Length).TrimStart("\")
-        Add-Content -Path $OutputFile -Value "`n===== Fichier: $cheminRelatif =====`n"
+        Add-Content -Path $OutputFile -Value "`n===== Fichier: $cheminRelatif =====`n" -Encoding UTF8
         try {
-            Get-Content -LiteralPath $fichier.FullName | Add-Content -LiteralPath $OutputFile
+            $content = Get-Content -LiteralPath $fichier.FullName -Raw
+            Add-Content -LiteralPath $OutputFile -Value $content -Encoding UTF8
         } catch {
             Write-Host "Erreur lecture fichier : $($fichier.FullName) - $_" -ForegroundColor Red
         }
@@ -124,7 +130,7 @@ function Main {
 
     # Génération de la concaténation
     $cheminConcatenation = Join-Path -Path $dossierSortie -ChildPath "concatenation.txt"
-    Generate-Concatenation -RootPath $racine -OutputFile $cheminConcatenation -MaxDepth $profondeur
+    Generate-Concatenation -RootPath $racine -OutputFile $cheminConcatenation -MaxDepth $profondeur -arborescence $arborescence
 }
 
 # === PARAMÈTRES D'EXÉCUTION ===
