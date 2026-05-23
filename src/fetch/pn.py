@@ -1,16 +1,27 @@
+"""
+Model :
+[
+    {
+      "bmu_id": "T_SOFOW-22",
+      "time_from": "2026-05-23T20:00:00Z",
+      "time_to": "2026-05-23T20:30:00Z",
+      "settlement_period": 43,
+      "level_mw": 0.0,
+      "source": "pn"
+    },
+    ...
+]
+
+"""
+
 import asyncio
 import json
-import logging
 from datetime import datetime
 import httpx
 
 from src.utils import INSIGHTS_BASE, BMU_IDS, BACKFILL_START, _UK_TZ
 
-log = logging.getLogger(__name__)
-
 _REQUEST_DELAY = 0.5
-
-# ── Parser ────────────────────────────────────────────────────────────────────
 
 def _parse_pn(data: list[dict]) -> list[dict]:
     slots: list[dict] = []
@@ -47,10 +58,6 @@ async def fetch_period_pn(
         params=params,
         timeout=20.0,
     )
-    try:
-        print(f"{params} -> {resp.json().get("data", [])[0]["timeFrom"]}")
-    except IndexError:
-        pass
     resp.raise_for_status()
     return _parse_pn(resp.json().get("data", []))
 
@@ -109,6 +116,6 @@ if __name__ == "__main__":
 
         async with httpx.AsyncClient() as client:
             slots = await fetch_pn_backfill(client, date)
-        print(json.dumps(slots, indent=2))
+        print(json.dumps(slots[-1], indent=2))
 
     asyncio.run(main())
