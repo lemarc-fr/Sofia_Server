@@ -2,7 +2,6 @@ import requests
 import matplotlib.pyplot as plt
 from datetime import datetime, timedelta, timezone
 import json
-from utils import format_iso_z, parse_iso_z
 
 BASE_URL = "http://localhost:8000"
 
@@ -30,7 +29,7 @@ def plot_generation(generation, title, filename, zoom_hours=None):
         print(f"No data for {title}")
         return
 
-    times = [parse_iso_z(r["time_from"]) for r in generation]
+    times = [r["time_from"] for r in generation]
     values = [r["total_mw"] for r in generation]
 
     plt.figure(figsize=(12, 6))
@@ -57,7 +56,7 @@ def run_test():
     # 01-04-2026 until now
     from_date = "2026-04-01T00:00:00Z"
     now = datetime.now(timezone.utc)
-    to_date = format_iso_z(now)
+    to_date = now
 
     # 1. Four Sofia BMUs
     sofia_bmus = ["T_SOFOW-11", "T_SOFOW-12", "T_SOFOW-21", "T_SOFOW-22"]

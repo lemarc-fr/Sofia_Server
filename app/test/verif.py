@@ -6,7 +6,6 @@ Usage: python check_gaps.py
 
 import requests
 from datetime import datetime, timedelta
-from utils import parse_iso_z
 
 # ── Configuration ──────────────────────────────────────────────────────────────
 URL = "http://localhost:8000/generation"  # URL de l'endpoint à tester
@@ -31,8 +30,8 @@ records = sorted(data, key=lambda r: r["time_from"])
 gaps = []
 
 for i in range(len(records) - 1):
-    cur_end   = parse_iso_z(records[i]["time_to"])
-    next_start = parse_iso_z(records[i + 1]["time_from"])
+    cur_end   = records[i]["time_to"]
+    next_start = records[i + 1]["time_from"]
     delta = next_start - cur_end
 
     if delta > timedelta(seconds=1):          # tolérance 1 s pour arrondi
@@ -54,8 +53,8 @@ for r in records:
     if r["total_mw"] < 0:
         if not in_negative:
             in_negative = True
-            neg_start = parse_iso_z(r["time_from"])
-        neg_end = parse_iso_z(r["time_to"])
+            neg_start = r["time_from"]
+        neg_end = r["time_to"]
     else:
         if in_negative:
             negative_periods.append({
@@ -74,8 +73,8 @@ if in_negative:
     })
 
 # ── Résumé ─────────────────────────────────────────────────────────────────────
-total_start = parse_iso_z(records[0]["time_from"])
-total_end   = parse_iso_z(records[-1]["time_to"])
+total_start = records[0]["time_from"]
+total_end   = records[-1]["time_to"]
 total_span  = total_end - total_start
 expected_count = int(total_span / EXPECTED_INTERVAL)
 
