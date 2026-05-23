@@ -1,7 +1,4 @@
-"""Tâches périodiques et backfill au démarrage.
-
-Dépendance : pip install apscheduler httpx
-"""
+"""Tâches périodiques et backfill au démarrage."""
 
 import logging
 from datetime import datetime, timezone, timedelta
@@ -58,6 +55,7 @@ async def refresh_remit() -> int:
     Appelable depuis le scheduler ET depuis la route force-refresh.
     """
     records = await fetch_active_remit()
+    logger.info("[remit] %d records reçus de l'API", len(records))
     saved = _save_remit_list(records)
     logger.info("[remit] refresh : %d records saved", saved)
     return saved
@@ -113,8 +111,7 @@ async def run_backfill() -> None:
                      L'upsert garantit qu'aucun doublon n'est créé.
 
     REMIT :
-      - Toujours rafraîchi (les REMIT actifs changent sans prévenir,
-        il n'existe pas de "dernière mise à jour" fiable côté API).
+      - Toujours rafraîchi (les REMIT actifs changent sans prévenir).
     """
     logger.info("[startup] Backfill start")
     now = datetime.now(timezone.utc)
