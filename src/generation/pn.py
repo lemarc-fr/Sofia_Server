@@ -1,6 +1,22 @@
 # TODO : fix : the script begins one hour earlier than expected
 """Fetch near-real-time generation data from Elexon PN endpoint."""
-
+"""
+PS C:\Users\STUDOC\Downloads\Sofia_Server> & .\.venv\Scripts\python.exe -m src.generation.pn                                                                            
+{
+  "bmu_id": "T_HEYM11",
+  "time_from": "2026-05-21T23:00:00Z",
+  "time_to": "2026-05-21T23:30:00Z",
+  "level_mw": 495.0,
+  "source": "pn"
+}{
+  "bmu_id": "T_SOFOW-22",
+  "time_from": "2026-05-22T14:30:00Z",
+  "time_to": "2026-05-22T15:00:00Z",
+  "level_mw": 0.0,
+  "source": "pn"
+}
+PS C:\Users\STUDOC\Downloads\Sofia_Server> 
+"""
 from __future__ import annotations
 
 import asyncio
@@ -8,44 +24,34 @@ import json
 import logging
 import sys
 from datetime import datetime
+import zoneinfo
 
 import httpx
 
-from src.utils import format_iso_z, parse_iso_z, INSIGHTS_BASE, BMU_IDS, settlement_date, periods_in_day
-
+from src.utils import INSIGHTS_BASE, BMU_IDS
 log = logging.getLogger(__name__)
 
 _REQUEST_DELAY = 0.5
+
+_UK_TZ = zoneinfo.ZoneInfo("Europe/London")
 
 
 # ── Parser ────────────────────────────────────────────────────────────────────
 
 def _parse_pn(data: list[dict]) -> list[dict]:
-    """
-    Parse PN response records.
-
-    Each record has timeFrom/timeTo/levelFrom/levelTo.
-    levelTo is used as the representative value for the period.
-    """
     slots: list[dict] = []
     for rec in data:
         bmu = rec.get("bmUnit", "")
         if bmu not in BMU_IDS:
             continue
-        try:
-            t_from = parse_iso_z(rec["timeFrom"])
-            t_to   = parse_iso_z(rec["timeTo"])
-        except (KeyError, ValueError):
-            continue
         slots.append({
             "bmu_id":    bmu,
-            "time_from": format_iso_z(t_from),
-            "time_to":   format_iso_z(t_to),
-            "level_mw":  float(rec.get("levelTo") or rec.get("levelFrom") or 0.0),
+            "time_from": rec["timeFrom"],
+            "time_to":   rec["timeTo"],
+            "level_mw":  float(rec.get("levelTo") or rec.get("levelFrom")),
             "source":    "pn",
         })
     return slots
-
 
 # ── Fetchers ──────────────────────────────────────────────────────────────────
 
@@ -54,18 +60,12 @@ async def fetch_period_pn(
         date: datetime,
         period: int,
 ) -> list[dict]:
-    """
-    Fetch a single settlement period for all BMUs via the PN endpoint.
-
-    *date* may be any datetime whose UK local date equals the desired
-    settlement date — the correct settlementDate string is derived internally.
-    """
     resp = await client.get(
         f"{INSIGHTS_BASE}/datasets/PN",
         params={
-            "settlementDate":   settlement_date(date),  # UK local date, not UTC
+            "settlementDate":   date.astimezone(_UK_TZ).strftime("%Y-%m-%d"),
             "settlementPeriod": period,
-            "bmUnit":           BMU_IDS,   # httpx repeats the param automatically
+            "bmUnit":           BMU_IDS,
             "format":           "json",
         },
         timeout=20.0,
@@ -73,22 +73,11 @@ async def fetch_period_pn(
     resp.raise_for_status()
     return _parse_pn(resp.json().get("data", []))
 
-
 async def fetch_day_pn(
         client: httpx.AsyncClient,
         date: datetime,
-        up_to_period: int | None = None,
 ) -> list[dict]:
-    """
-    Fetch all settlement periods for *date* via the PN endpoint.
-
-    up_to_period : if provided, only generation up to and including this period
-                   (useful for today, where future periods don't exist yet).
-                   Clamped to the actual number of periods in the day (46/48/50).
-    """
-    max_periods = periods_in_day(date)
-    max_period  = min(up_to_period, max_periods) if up_to_period else max_periods
-
+    max_period = 50 
     slots: list[dict] = []
     for period in range(1, max_period + 1):
         try:
@@ -105,11 +94,12 @@ if __name__ == "__main__":
     import datetime
 
     async def main():
-        date = datetime.datetime(2026, 5, 21)
+        date = datetime.datetime(2026, 5, 22, tzinfo=datetime.timezone.utc)
 
         async with httpx.AsyncClient() as client:
             slots = await fetch_day_pn(client, date)
-
-        json.dump(slots, sys.stdout, indent=2, ensure_ascii=False)
+        
+        json.dump(slots[0], sys.stdout, indent=2, ensure_ascii=False)
+        json.dump(slots[-1], sys.stdout, indent=2, ensure_ascii=False)
 
     asyncio.run(main())

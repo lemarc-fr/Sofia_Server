@@ -56,14 +56,8 @@ def settlement_period(dt: datetime) -> int:
 
 
 def settlement_date(dt: datetime) -> str:
-    """
-    Return the GB settlement date string (YYYY-MM-DD) for a given UTC datetime.
-
-    The settlement date is the *local UK date* at the start of the settlement
-    period, not the UTC date.  For example, SP 1 on 2026-05-17 begins at
-    2026-05-16T23:00Z (BST = UTC+1), so the correct settlementDate is
-    '2026-05-17', not '2026-05-16'.
-    """
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
     return dt.astimezone(_UK_TZ).strftime("%Y-%m-%d")
 
 
@@ -72,6 +66,8 @@ def periods_in_day(dt: datetime) -> int:
     Return the number of settlement periods in the UK settlement day that
     contains *dt* (46 on spring-forward day, 48 normally, 50 on fall-back day).
     """
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
     dt_local = dt.astimezone(_UK_TZ)
     midnight_start = datetime(
         dt_local.year, dt_local.month, dt_local.day,
