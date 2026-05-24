@@ -63,7 +63,7 @@ async def fetch_period_pn(
     resp.raise_for_status()
     payload = resp.json()
     data = payload.get("data", [])
-    logging.info(f"{params} -> {len(data)} ({resp.status_code})")
+    logger.info(f"{params} -> {len(data)} ({resp.status_code})")
     return _parse_pn(data)
 
 async def fetch_day_pn(
