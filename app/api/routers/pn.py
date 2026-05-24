@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException, Query
 
 from app.api.deps import SessionDep
 from app.db import crud
-from app.db.schemas import PnCreate, PnResponse, PnDateRange, PnLatestSettlementPeriod
+from app.db.schemas import PnResponse, PnDateRange, PnLatestSettlementPeriod
 from app.scheduler import fetch_next_pn
 from app.utils import BMU_IDS
 
