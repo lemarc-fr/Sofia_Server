@@ -71,9 +71,11 @@ def _plot_base64(
             "description": "HTML report with base64-encoded charts.",
             "content": {"text/html": {}},
         },
-        400: {"description": "Invalid request (from_date > to_date, invalid zoom_hours)."},
+        400: {"description": "Invalid request (from_date > to_date)."},
         404: {"description": "No generation data available for requested period."},
-        422: {"description": "Requested to_date is too recent (beyond latest available data)."},
+        422: {
+            "description": "Validation error (e.g. invalid zoom_hours) or requested to_date is too recent (beyond latest available data)."
+        },
     },
 )
 def visualise_pn_generation(
