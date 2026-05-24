@@ -107,3 +107,40 @@ def get_latest_settlement_period(
         settlement_period=record.settlement_period if record else None,
         time_from=record.time_from if record else None,
     )
+
+
+def get_latest_pn_time(
+    session: Session,
+    bmu_ids: list[str],
+) -> Optional[datetime]:
+    """Return the latest available PN timestamp for a list of BMUs."""
+    statement = (
+        select(func.max(col(PnRecord.time_from)))
+        .where(PnRecord.bmu_id.in_(bmu_ids))
+    )
+    return session.exec(statement).one()
+
+
+def get_generation_series(
+    session: Session,
+    bmu_ids: list[str],
+    time_from: datetime,
+    time_to: datetime,
+) -> list[dict]:
+    """Return aggregated generation (MW) per timestamp."""
+    statement = (
+        select(
+            PnRecord.time_from,
+            func.sum(col(PnRecord.level_mw)).label("total_mw"),
+        )
+        .where(PnRecord.bmu_id.in_(bmu_ids))
+        .where(PnRecord.time_from >= time_from)
+        .where(PnRecord.time_from <= time_to)
+        .group_by(PnRecord.time_from)
+        .order_by(col(PnRecord.time_from))
+    )
+    rows = session.exec(statement).all()
+    return [
+        {"time_from": ts, "total_mw": float(total_mw or 0.0)}
+        for ts, total_mw in rows
+    ]
