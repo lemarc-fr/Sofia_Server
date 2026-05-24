@@ -4,6 +4,9 @@ import io
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
+import matplotlib
+
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import HTMLResponse
