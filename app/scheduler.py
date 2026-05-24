@@ -1,3 +1,5 @@
+# TODO : gérer dynamiquement le 48 
+
 """Tâches périodiques et backfill au démarrage."""
 
 import logging
