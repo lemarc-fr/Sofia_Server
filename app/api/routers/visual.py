@@ -32,14 +32,23 @@ def _plot_base64(
     end_time: datetime,
     zoom_hours: Optional[int] = None,
 ) -> str:
-    times = [row["time_from"] for row in generation]
-    values = [row["total_mw"] for row in generation]
+    filtered_generation = generation
+    start_zoom = None
+    if zoom_hours is not None:
+        start_zoom = end_time - timedelta(hours=zoom_hours)
+        filtered_generation = [
+            row
+            for row in generation
+            if start_zoom <= _as_utc(row["time_from"]) <= end_time
+        ]
+
+    times = [row["time_from"] for row in filtered_generation]
+    values = [row["total_mw"] for row in filtered_generation]
 
     plt.figure(figsize=(10, 5))
     plt.plot(times, values, label="Generation (MW)")
 
     if zoom_hours is not None:
-        start_zoom = end_time - timedelta(hours=zoom_hours)
         plt.xlim(start_zoom, end_time)
         plt.title(f"{title} - Last {zoom_hours} Hours")
     else:
