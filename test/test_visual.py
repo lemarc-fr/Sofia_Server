@@ -28,8 +28,12 @@ def client_engine_fixture(monkeypatch):
     async def _noop_backfill():
         return None
 
+    def _noop_init_db():
+        return None
+
     monkeypatch.setattr(app_module, "run_backfill", _noop_backfill)
     monkeypatch.setattr(app_module, "create_scheduler", lambda: _DummyScheduler())
+    monkeypatch.setattr(app_module, "init_db", _noop_init_db)
 
     fastapi_app = app_module.create_app()
     engine = create_engine(
