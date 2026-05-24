@@ -28,17 +28,9 @@ def pn_latest_settlement(
 
 @router.post("/refresh")
 async def force_refresh_pn():
-    from app.db.schemas import PnLatestSettlementPeriod
-    from app.db import crud
-    from sqlmodel import Session
-    from app.db.database import engine
-
-    with Session(engine) as session:
-        lsp: PnLatestSettlementPeriod = crud.get_latest_settlement_period(session)
 
     records = await fetch_next_pn()
     return {
-        "lsp": lsp.model_dump(),
         "records_fetched": len(records) if records else None,
     }
 
