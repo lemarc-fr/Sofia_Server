@@ -61,8 +61,10 @@ async def fetch_period_pn(
         timeout=20.0,
     )
     resp.raise_for_status()
-    logging.info(f"{params} -> {len(resp.json().get('data', []))} ({resp.status_code})")
-    return _parse_pn(resp.json().get("data", []))
+    payload = resp.json()
+    data = payload.get("data", [])
+    logging.info(f"{params} -> {len(data)} ({resp.status_code})")
+    return _parse_pn(data)
 
 async def fetch_day_pn(
         client: httpx.AsyncClient,
