@@ -1,0 +1,38 @@
+name: Deploy to Raspberry Pi
+
+on:
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository (with submodules)
+        uses: actions/checkout@v4
+
+      - name: Setup SSH agent
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+
+      - name: Deploy to Raspberry Pi
+        run: |
+          ssh -o StrictHostKeyChecking=no -p 18005 Marc@lemarc.fr << 'EOF'
+          set -e
+          cd /home/Marc/Web/SofiaServer
+          
+          echo "Stop service"
+          sudo systemctl stop sofia
+          
+          echo "Pulling latest code..."
+          git fetch --all
+          git reset --hard origin/main
+          
+          echo "match requirements"
+          source .venv/bin/activate
+          pip install -r requirements.txt
+          
+          sudo systemctl start sofia
+          sudo systemctl status sofia --no-pager -l
+          EOF

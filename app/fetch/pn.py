@@ -13,15 +13,17 @@ Model :
 ]
 
 """
-
+import logging
 import asyncio
 import json
+import logging
 from datetime import datetime
 import httpx
 
 from app.utils import INSIGHTS_BASE, BMU_IDS, BACKFILL_START_DEFAULT, _UK_TZ
 
 _REQUEST_DELAY = 0.5
+logger = logging.getLogger(__name__)
 
 def _parse_pn(data: list[dict]) -> list[dict]:
     slots: list[dict] = []
@@ -59,7 +61,10 @@ async def fetch_period_pn(
         timeout=20.0,
     )
     resp.raise_for_status()
-    return _parse_pn(resp.json().get("data", []))
+    payload = resp.json()
+    data = payload.get("data", [])
+    logger.info(f"{params} -> {len(data)} ({resp.status_code})")
+    return _parse_pn(data)
 
 async def fetch_day_pn(
         client: httpx.AsyncClient,

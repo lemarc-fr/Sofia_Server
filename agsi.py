@@ -24,8 +24,9 @@ LOGGING_CONFIG = {
     "loggers": {
         "uvicorn": {"level": "INFO", "propagate": True},
         "uvicorn.access": {"level": "INFO", "propagate": True},
-        "watchfiles": {"level": "WARNING", "propagate": True},
-        "apscheduler": {"level": "WARNING", "propagate": True},
+        "watchfiles": {"level": "INFO", "propagate": True},
+        "apscheduler": {"level": "INFO", "propagate": True},
+        "httpx": {"level": "INFO", "propagate": False},
     },
 }
 

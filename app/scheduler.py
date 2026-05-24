@@ -1,3 +1,5 @@
+# TODO : gérer dynamiquement le 48 
+
 """Tâches périodiques et backfill au démarrage."""
 
 import logging
@@ -10,7 +12,7 @@ from sqlmodel import Session
 
 from app.db.database import engine
 from app.db import crud
-from app.db.schemas import PnCreate, RemitCreate
+from app.db.schemas import PnCreate, RemitCreate, PnLatestSettlementPeriod
 from app.fetch import fetch_pn_backfill, fetch_period_pn, fetch_active_remit
 
 logger = logging.getLogger(__name__)
@@ -60,33 +62,42 @@ async def refresh_remit() -> int:
     logger.info("[remit] refresh : %d records saved", saved)
     return saved
 
+async def fetch_next_pn():
+    """Fetche le settlement period suivant le dernier enregistré (HH:15 et HH:45)."""
+    logger.info("[scheduler] job_fetch_next_pn start")
+
+    with Session(engine) as session:
+        lsp: PnLatestSettlementPeriod = crud.get_latest_settlement_period(session)
+
+    if lsp.settlement_period is None or lsp.time_from is None:
+        logger.warning("[scheduler] Aucun settlement period connu en base")
+        return None
+
+    next_period = lsp.settlement_period + 1
+    next_time_from = lsp.time_from
+
+    if next_period > 48:
+        next_period = 1
+        next_time_from = lsp.time_from + timedelta(days=1)
+
+    logger.info("[scheduler] Fetch PN period=%d date=%s", next_period, next_time_from.isoformat())
+
+    try:
+        async with httpx.AsyncClient() as client:
+            records = await fetch_period_pn(client, next_time_from, next_period)
+        saved = _save_pn_list(records)
+        logger.info("[scheduler] PN period=%d : %d records saved", next_period, saved)
+    except Exception as exc:
+        logger.error("[scheduler] job_fetch_next_pn failed: %s", exc, exc_info=True)
+        records = None
+    return records
 
 # ---------------------------------------------------------------------------
 # Jobs scheduler
 # ---------------------------------------------------------------------------
 
 async def job_fetch_next_pn() -> None:
-    """Fetche le settlement period suivant le dernier enregistré (HH:15 et HH:45)."""
-    logger.info("[scheduler] job_fetch_next_pn start")
-
-    with Session(engine) as session:
-        lsp = crud.get_latest_settlement_period(session)
-
-    if lsp.settlement_period is None or lsp.time_from is None:
-        logger.warning("[scheduler] Aucun settlement period connu en base")
-        return
-
-    next_period = lsp.settlement_period + 1
-    logger.info("[scheduler] Fetch PN period=%d date=%s", next_period, lsp.time_from.isoformat())
-
-    try:
-        async with httpx.AsyncClient() as client:
-            records = await fetch_period_pn(client, lsp.time_from, next_period)
-        saved = _save_pn_list(records)
-        logger.info("[scheduler] PN period=%d : %d records saved", next_period, saved)
-    except Exception as exc:
-        logger.error("[scheduler] job_fetch_next_pn failed: %s", exc, exc_info=True)
-
+    await fetch_next_pn()
 
 async def job_fetch_remit() -> None:
     """Rafraîchit les REMIT actifs (HH:00)."""

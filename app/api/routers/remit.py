@@ -13,12 +13,6 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/remit", tags=["REMIT"])
 
-
-@router.post("", response_model=RemitResponse)
-def create_remit(data: RemitCreate, session: SessionDep):
-    return crud.insert_remit(session, data)
-
-
 @router.get("", response_model=list[RemitResponse])
 def list_remits(
     session: SessionDep,

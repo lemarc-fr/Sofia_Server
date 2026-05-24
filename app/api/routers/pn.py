@@ -5,15 +5,11 @@ from fastapi import APIRouter, HTTPException, Query
 
 from app.api.deps import SessionDep
 from app.db import crud
-from app.db.schemas import PnCreate, PnResponse, PnDateRange, PnLatestSettlementPeriod
+from app.db.schemas import PnResponse, PnDateRange, PnLatestSettlementPeriod
+from app.scheduler import fetch_next_pn
 from app.utils import BMU_IDS
 
 router = APIRouter(prefix="/pn", tags=["PN"])
-
-
-@router.post("", response_model=PnResponse)
-def create_or_update_pn(data: PnCreate, session: SessionDep):
-    return crud.upsert_pn(session, data)
 
 
 @router.get("/date-range", response_model=PnDateRange)
@@ -30,6 +26,13 @@ def pn_latest_settlement(
         raise HTTPException(400, f"Unknown bmu_id: {bmu_id}")
     return crud.get_latest_settlement_period(session, bmu_id)
 
+@router.post("/refresh")
+async def force_refresh_pn():
+
+    records = await fetch_next_pn()
+    return {
+        "records_fetched": len(records) if records else None,
+    }
 
 @router.get("/{bmu_id}", response_model=list[PnResponse])
 def get_pn(
