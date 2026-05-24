@@ -26,7 +26,7 @@ def pn_latest_settlement(
         raise HTTPException(400, f"Unknown bmu_id: {bmu_id}")
     return crud.get_latest_settlement_period(session, bmu_id)
 
-@router.get("/refresh")
+@router.post("/refresh")
 async def force_refresh_pn():
     from app.db.schemas import PnLatestSettlementPeriod
     from app.db import crud
