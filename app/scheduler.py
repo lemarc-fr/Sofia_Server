@@ -73,6 +73,11 @@ async def fetch_next_pn():
         logger.warning("[scheduler] Aucun settlement period connu en base")
         return None
 
+    logger.info(
+        "[scheduler] lsp: bmu_id=%s period=%s time_from=%s",
+        lsp.bmu_id, lsp.settlement_period, lsp.time_from,
+    )
+
     next_period = lsp.settlement_period + 1
     next_time_from = lsp.time_from
 
@@ -87,6 +92,10 @@ async def fetch_next_pn():
             records = await fetch_period_pn(client, next_time_from, next_period)
         saved = _save_pn_list(records)
         logger.info("[scheduler] PN period=%d : %d records saved", next_period, saved)
+        if records:
+            logger.info(f"[scheduler] {records[-1]}")
+        else:
+            logger.info("[scheduler] PN period=%d : no records returned", next_period)
     except Exception as exc:
         logger.error("[scheduler] job_fetch_next_pn failed: %s", exc, exc_info=True)
         records = None
