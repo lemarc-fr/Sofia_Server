@@ -105,9 +105,9 @@ def test_visual_pn_too_recent_to_date(client_engine):
 
 def test_pn_top_production_route(client_engine):
     client, engine = client_engine
-    t_all = datetime(1990, 1, 1, 0, 0, tzinfo=timezone.utc)
+    t_all_time_peak = datetime(1990, 1, 1, 0, 0, tzinfo=timezone.utc)
     t_recent = datetime(2026, 5, 23, 12, 0, tzinfo=timezone.utc)
-    _seed_sofia_generation(engine, t_all, base_level=300.0)
+    _seed_sofia_generation(engine, t_all_time_peak, base_level=300.0)
     _seed_sofia_generation(engine, t_recent, base_level=220.0)
 
     response = client.get("/pn/top-production")

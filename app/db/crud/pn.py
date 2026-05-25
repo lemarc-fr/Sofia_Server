@@ -14,6 +14,7 @@ from app.db.schemas import (
     PnTopProductionWindows,
 )
 
+# 365.25 days/year * 30 years ≈ 10957 days for the rolling 30-year window.
 DAYS_IN_THIRTY_YEARS = 10957
 
 
