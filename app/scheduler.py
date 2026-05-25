@@ -183,7 +183,7 @@ def create_scheduler() -> AsyncIOScheduler:
 
     scheduler.add_job(
         job_fetch_next_pn,
-        trigger=CronTrigger(minute="15,45", timezone="UTC"),
+        trigger=CronTrigger(minute="15,45,00,30", timezone="UTC"),
         id="fetch_next_pn",
         name="Fetch PN next settlement period",
         max_instances=1,
