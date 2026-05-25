@@ -1,13 +1,18 @@
 """CRUD pour la table `pn` (Physical Notifications)."""
 
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from sqlmodel import Session, select, func, col
 
 from app.db.models import PnRecord
-from app.db.schemas import PnCreate, PnDateRange, PnLatestSettlementPeriod
-
+from app.db.schemas import (
+    PnCreate,
+    PnDateRange,
+    PnLatestSettlementPeriod,
+    PnTopProductionPoint,
+    PnTopProductionWindows,
+)
 
 # ---------------------------------------------------------------------------
 # Upsert
@@ -151,3 +156,60 @@ def get_generation_series(
         {"time_from": ts, "total_mw": float(total_mw or 0.0)}
         for ts, total_mw in rows
     ]
+
+
+def _get_top_aggregated_generation(
+    session: Session,
+    bmu_ids: list[str],
+    since: Optional[datetime] = None,
+) -> PnTopProductionPoint:
+    total_mw_expr = func.sum(col(PnRecord.level_mw)).label("total_mw")
+    statement = (
+        select(
+            PnRecord.time_from,
+            total_mw_expr,
+        )
+        .where(PnRecord.bmu_id.in_(bmu_ids))
+    )
+    if since is not None:
+        statement = statement.where(PnRecord.time_from >= since)
+
+    statement = (
+        statement
+        .group_by(PnRecord.time_from)
+        .order_by(total_mw_expr.desc(), col(PnRecord.time_from).desc())
+        .limit(1)
+    )
+    row = session.exec(statement).first()
+    if not row:
+        return PnTopProductionPoint()
+
+    ts, total_mw = row
+    return PnTopProductionPoint(max_mw=float(total_mw or 0.0), max_date=ts)
+
+
+def get_top_production_windows(
+    session: Session,
+    bmu_ids: list[str],
+) -> PnTopProductionWindows:
+    latest_time = get_latest_pn_time(session, bmu_ids)
+    if latest_time is None:
+        empty = PnTopProductionPoint()
+        return PnTopProductionWindows(
+            all_time=empty,
+            last_7_days=empty,
+            last_30_days=empty,
+            last_90_days=empty,
+        )
+
+    latest_utc = latest_time if latest_time.tzinfo else latest_time.replace(tzinfo=timezone.utc)
+    last_7_days_since = latest_utc - timedelta(days=7)
+    last_90_days_since = latest_utc - timedelta(days=90)
+    last_30_days_since = latest_utc - timedelta(days=30)
+
+    return PnTopProductionWindows(
+        all_time=_get_top_aggregated_generation(session, bmu_ids),
+        last_7_days=_get_top_aggregated_generation(session, bmu_ids, since=last_7_days_since),
+        last_30_days=_get_top_aggregated_generation(session, bmu_ids, since=last_30_days_since),
+        last_90_days=_get_top_aggregated_generation(session, bmu_ids, since=last_90_days_since),
+    )
