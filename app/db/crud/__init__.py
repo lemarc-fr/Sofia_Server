@@ -6,6 +6,7 @@ from app.db.crud.pn import (
     get_latest_settlement_period,
     get_latest_pn_time,
     get_generation_series,
+    get_top_production_windows,
 )
 from app.db.crud.remit import (
     insert_remit,
@@ -23,6 +24,7 @@ __all__ = [
     "get_latest_settlement_period",
     "get_latest_pn_time",
     "get_generation_series",
+    "get_top_production_windows",
     "insert_remit",
     "insert_remit_bulk",
     "get_active_remits",

@@ -4,7 +4,7 @@ Utilise une DB SQLite en mémoire — aucun fichier créé sur disque.
 """
 
 import pytest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from sqlmodel import Session, SQLModel, create_engine
 
 # Patch DB_PATH avant import du reste
@@ -77,6 +77,42 @@ def test_latest_settlement_period(session):
     crud.upsert_pn(session, _pn(sp=43))
     lsp = crud.get_latest_settlement_period(session, "T_SOFOW-22")
     assert lsp.settlement_period == 43
+
+
+def test_get_top_production_windows(session):
+    sofia_bmus = [b for b in _config.BMU_IDS if b.startswith("T_SOFOW-")]
+    t_all_time_peak = datetime(1990, 1, 1, 0, 0, tzinfo=timezone.utc)
+    t_mid = datetime(2026, 1, 1, 0, 0, tzinfo=timezone.utc)
+    t_recent_peak = datetime(2026, 5, 23, 20, 0, tzinfo=timezone.utc)
+
+    def _seed_snapshot(at_time: datetime, base_mw: float):
+        for idx, bmu in enumerate(sofia_bmus):
+            crud.upsert_pn(
+                session,
+                PnCreate(
+                    bmu_id=bmu,
+                    time_from=at_time,
+                    time_to=at_time + timedelta(minutes=30),
+                    settlement_period=1,
+                    level_mw=base_mw + idx,
+                    source="pn",
+                ),
+            )
+
+    _seed_snapshot(t_all_time_peak, 300.0)
+    _seed_snapshot(t_mid, 150.0)
+    _seed_snapshot(t_recent_peak, 220.0)
+
+    result = crud.get_top_production_windows(session, sofia_bmus)
+
+    assert result.all_time.max_date == t_all_time_peak.replace(tzinfo=None)
+    assert result.all_time.max_mw == pytest.approx(1206.0)
+    assert result.last_30_years.max_date == t_recent_peak.replace(tzinfo=None)
+    assert result.last_30_years.max_mw == pytest.approx(886.0)
+    assert result.last_90_days.max_date == t_recent_peak.replace(tzinfo=None)
+    assert result.last_90_days.max_mw == pytest.approx(886.0)
+    assert result.last_7_days.max_date == t_recent_peak.replace(tzinfo=None)
+    assert result.last_7_days.max_mw == pytest.approx(886.0)
 
 
 def test_invalid_bmu_id():

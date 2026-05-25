@@ -5,11 +5,17 @@ from fastapi import APIRouter, HTTPException, Query
 
 from app.api.deps import SessionDep
 from app.db import crud
-from app.db.schemas import PnResponse, PnDateRange, PnLatestSettlementPeriod
+from app.db.schemas import (
+    PnResponse,
+    PnDateRange,
+    PnLatestSettlementPeriod,
+    PnTopProductionWindows,
+)
 from app.scheduler import fetch_next_pn
 from app.utils import BMU_IDS
 
 router = APIRouter(prefix="/pn", tags=["PN"])
+SOFIA_BMUS = [b for b in BMU_IDS if b.startswith("T_SOFOW-")]
 
 
 @router.get("/date-range", response_model=PnDateRange)
@@ -34,6 +40,12 @@ async def force_refresh_pn():
         "records_fetched": len(records) if records else None,
     }
 
+
+@router.get("/top-production", response_model=PnTopProductionWindows)
+def top_production_windows(session: SessionDep):
+    return crud.get_top_production_windows(session, SOFIA_BMUS)
+
+
 @router.get("/{bmu_id}", response_model=list[PnResponse])
 def get_pn(
     bmu_id: str,
@@ -44,4 +56,3 @@ def get_pn(
     if bmu_id not in BMU_IDS:
         raise HTTPException(400, f"Unknown bmu_id: {bmu_id}")
     return crud.get_pn_records(session, bmu_id, time_from, time_to)
-

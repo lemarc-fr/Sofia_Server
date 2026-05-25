@@ -101,3 +101,21 @@ def test_visual_pn_too_recent_to_date(client_engine):
 
     assert response.status_code == 422
     assert "too recent" in response.json()["detail"]
+
+
+def test_pn_top_production_route(client_engine):
+    client, engine = client_engine
+    t_all = datetime(1990, 1, 1, 0, 0, tzinfo=timezone.utc)
+    t_recent = datetime(2026, 5, 23, 12, 0, tzinfo=timezone.utc)
+    _seed_sofia_generation(engine, t_all, base_level=300.0)
+    _seed_sofia_generation(engine, t_recent, base_level=220.0)
+
+    response = client.get("/pn/top-production")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["all_time"]["max_mw"] == pytest.approx(1206.0)
+    assert payload["all_time"]["max_date"] == "1990-01-01T00:00:00"
+    assert payload["last_7_days"]["max_mw"] == pytest.approx(886.0)
+    assert payload["last_90_days"]["max_mw"] == pytest.approx(886.0)
+    assert payload["last_30_years"]["max_mw"] == pytest.approx(886.0)

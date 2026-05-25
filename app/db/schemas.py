@@ -52,6 +52,18 @@ class PnLatestSettlementPeriod(BaseModel):
     time_from: Optional[datetime]
 
 
+class PnTopProductionPoint(BaseModel):
+    max_mw: float = 0.0
+    max_date: Optional[datetime] = None
+
+
+class PnTopProductionWindows(BaseModel):
+    all_time: PnTopProductionPoint
+    last_7_days: PnTopProductionPoint
+    last_30_years: PnTopProductionPoint
+    last_90_days: PnTopProductionPoint
+
+
 # ---------------------------------------------------------------------------
 # REMIT schemas
 # ---------------------------------------------------------------------------
