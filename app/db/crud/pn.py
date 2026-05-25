@@ -14,7 +14,7 @@ from app.db.schemas import (
     PnTopProductionWindows,
 )
 
-DAYS_IN_30_YEARS = 10957
+DAYS_IN_THIRTY_YEARS = 10957
 
 
 # ---------------------------------------------------------------------------
@@ -208,7 +208,7 @@ def get_top_production_windows(
     latest_utc = latest_time if latest_time.tzinfo else latest_time.replace(tzinfo=timezone.utc)
     last_7_days_since = latest_utc - timedelta(days=7)
     last_90_days_since = latest_utc - timedelta(days=90)
-    last_30_years_since = latest_utc - timedelta(days=DAYS_IN_30_YEARS)
+    last_30_years_since = latest_utc - timedelta(days=DAYS_IN_THIRTY_YEARS)
 
     return PnTopProductionWindows(
         all_time=_get_top_aggregated_generation(session, bmu_ids),
