@@ -107,8 +107,8 @@ def test_get_top_production_windows(session):
 
     assert result.all_time.max_date == t_all_time_peak.replace(tzinfo=None)
     assert result.all_time.max_mw == pytest.approx(1206.0)
-    assert result.last_30_years.max_date == t_recent_peak.replace(tzinfo=None)
-    assert result.last_30_years.max_mw == pytest.approx(886.0)
+    assert result.last_30_days.max_date == t_recent_peak.replace(tzinfo=None)
+    assert result.last_30_days.max_mw == pytest.approx(886.0)
     assert result.last_90_days.max_date == t_recent_peak.replace(tzinfo=None)
     assert result.last_90_days.max_mw == pytest.approx(886.0)
     assert result.last_7_days.max_date == t_recent_peak.replace(tzinfo=None)

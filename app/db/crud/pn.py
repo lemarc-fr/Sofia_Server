@@ -14,10 +14,6 @@ from app.db.schemas import (
     PnTopProductionWindows,
 )
 
-# 365.25 days/year * 30 years ≈ 10957 days for the rolling 30-year window.
-DAYS_IN_THIRTY_YEARS = 10957
-
-
 # ---------------------------------------------------------------------------
 # Upsert
 # ---------------------------------------------------------------------------
@@ -202,18 +198,18 @@ def get_top_production_windows(
         return PnTopProductionWindows(
             all_time=empty,
             last_7_days=empty,
-            last_30_years=empty,
+            last_30_days=empty,
             last_90_days=empty,
         )
 
     latest_utc = latest_time if latest_time.tzinfo else latest_time.replace(tzinfo=timezone.utc)
     last_7_days_since = latest_utc - timedelta(days=7)
     last_90_days_since = latest_utc - timedelta(days=90)
-    last_30_years_since = latest_utc - timedelta(days=DAYS_IN_THIRTY_YEARS)
+    last_30_days_since = latest_utc - timedelta(days=30)
 
     return PnTopProductionWindows(
         all_time=_get_top_aggregated_generation(session, bmu_ids),
         last_7_days=_get_top_aggregated_generation(session, bmu_ids, since=last_7_days_since),
-        last_30_years=_get_top_aggregated_generation(session, bmu_ids, since=last_30_years_since),
+        last_30_days=_get_top_aggregated_generation(session, bmu_ids, since=last_30_days_since),
         last_90_days=_get_top_aggregated_generation(session, bmu_ids, since=last_90_days_since),
     )

@@ -118,4 +118,4 @@ def test_pn_top_production_route(client_engine):
     assert payload["all_time"]["max_date"] == "1990-01-01T00:00:00"
     assert payload["last_7_days"]["max_mw"] == pytest.approx(886.0)
     assert payload["last_90_days"]["max_mw"] == pytest.approx(886.0)
-    assert payload["last_30_years"]["max_mw"] == pytest.approx(886.0)
+    assert payload["last_30_days"]["max_mw"] == pytest.approx(886.0)

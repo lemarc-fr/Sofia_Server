@@ -5,7 +5,7 @@ est exposé (ex : raw_json exclu des réponses par défaut).
 """
 
 from datetime import datetime
-from typing import Any, Optional
+from typing import Optional
 from pydantic import BaseModel, field_validator, Field
 
 from app.utils import BMU_IDS
@@ -60,7 +60,7 @@ class PnTopProductionPoint(BaseModel):
 class PnTopProductionWindows(BaseModel):
     all_time: PnTopProductionPoint = Field(description="Top production for all available data.")
     last_7_days: PnTopProductionPoint = Field(description="Top production over the last 7 days.")
-    last_30_years: PnTopProductionPoint = Field(description="Top production over the last 30 years.")
+    last_30_days: PnTopProductionPoint = Field(description="Top production over the last 30 days.")
     last_90_days: PnTopProductionPoint = Field(description="Top production over the last 90 days.")
 
 
