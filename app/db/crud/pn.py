@@ -95,19 +95,9 @@ def get_latest_settlement_period(
     session: Session,
     bmu_id: Optional[str] = None,
 ) -> PnLatestSettlementPeriod:
-    """Retourne le settlement_period le plus élevé parmi les records les plus récents."""
-    # Sous-requête : time_from max
-    subq = select(func.max(col(PnRecord.time_from))).scalar_subquery()
-    if bmu_id:
-        subq = select(func.max(col(PnRecord.time_from))).where(
-            PnRecord.bmu_id == bmu_id
-        ).scalar_subquery()
-
-    # Record avec ce time_from + settlement_period max (au cas où même time_from)
-    statement = (
-        select(PnRecord)
-        .where(PnRecord.time_from == subq)
-        .order_by(col(PnRecord.settlement_period).desc())
+    statement = select(PnRecord).order_by(
+        col(PnRecord.time_from).desc(),
+        col(PnRecord.settlement_period).desc(),
     )
     if bmu_id:
         statement = statement.where(PnRecord.bmu_id == bmu_id)
