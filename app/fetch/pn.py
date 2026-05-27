@@ -17,13 +17,18 @@ import logging
 import asyncio
 import json
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 import httpx
 
 from app.utils import INSIGHTS_BASE, BMU_IDS, BACKFILL_START_DEFAULT, _UK_TZ
 
 _REQUEST_DELAY = 0.5
 logger = logging.getLogger(__name__)
+
+def _as_utc(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
 
 def _parse_pn(data: list[dict]) -> list[dict]:
     slots: list[dict] = []
@@ -50,7 +55,7 @@ async def fetch_period_pn(
         period: int,
 ) -> list[dict]:
     params={
-            "settlementDate":   date.astimezone(_UK_TZ).strftime("%Y-%m-%d"),
+            "settlementDate":   _as_utc(date).astimezone(_UK_TZ).strftime("%Y-%m-%d"),
             "settlementPeriod": period,
             "bmUnit":           BMU_IDS,
             "format":           "json",
@@ -89,8 +94,8 @@ async def fetch_large_pn(
         dateTo: datetime,
     ):
     params = {
-        "from": dateFrom.astimezone(_UK_TZ).strftime("%Y-%m-%d"),
-        "to": dateTo.astimezone(_UK_TZ).strftime("%Y-%m-%d"),
+        "from": _as_utc(dateFrom).astimezone(_UK_TZ).strftime("%Y-%m-%d"),
+        "to": _as_utc(dateTo).astimezone(_UK_TZ).strftime("%Y-%m-%d"),
         "bmUnit": BMU_IDS,
     }
     resp = await client.get(
