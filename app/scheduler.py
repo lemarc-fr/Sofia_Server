@@ -13,7 +13,8 @@ from sqlmodel import Session
 from app.db.database import engine
 from app.db import crud
 from app.db.schemas import PnCreate, RemitCreate, PnLatestSettlementPeriod
-from app.fetch import fetch_pn_backfill, fetch_period_pn, fetch_active_remit
+from app.fetch import fetch_pn_backfill, fetch_active_remit
+from app.fetch.pn import fetch_day_pn
 
 logger = logging.getLogger(__name__)
 
@@ -78,24 +79,12 @@ async def fetch_next_pn():
         lsp.bmu_id, lsp.settlement_period, lsp.time_from,
     )
 
-    next_period = lsp.settlement_period + 1
-    next_time_from = lsp.time_from
-
-    if next_period > 48:
-        next_period = 1
-        next_time_from = lsp.time_from + timedelta(days=1)
-
-    logger.info("[scheduler] Fetch PN period=%d date=%s", next_period, next_time_from.isoformat())
-
     try:
         async with httpx.AsyncClient() as client:
-            records = await fetch_period_pn(client, next_time_from, next_period)
-        saved = _save_pn_list(records)
-        logger.info("[scheduler] PN period=%d : %d records saved", next_period, saved)
-        if records:
-            logger.info(f"[scheduler] {records[-1]}")
-        else:
-            logger.info("[scheduler] PN period=%d : no records returned", next_period)
+            records = await fetch_day_pn(client, lsp.time_from + timedelta(days=1))
+            records += await fetch_day_pn(client, lsp.time_from)
+        _ = _save_pn_list(records)
+        logger.info("[scheduler] job_fetch_next_pn : %d records saved", len(records))
     except Exception as exc:
         logger.error("[scheduler] job_fetch_next_pn failed: %s", exc, exc_info=True)
         records = None
