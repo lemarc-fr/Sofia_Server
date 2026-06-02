@@ -93,7 +93,7 @@ def _plot_overlay_base64(
 
     plt.figure(figsize=(10, 5))
     plt.plot(g_times, g_values, label="Generation (MW)")
-    plt.plot(w_times, w_values, label="Wind speed 120m")
+    plt.plot(w_times, w_values, label="Wind speed 120m (km/h)")
 
     if zoom_hours is not None:
         plt.xlim(start_zoom, end_time)

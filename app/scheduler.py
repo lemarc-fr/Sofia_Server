@@ -81,7 +81,7 @@ async def refresh_weather(
     date_from: datetime = BACKFILL_START_DEFAULT,
     date_to: datetime | None = None,
 ) -> int:
-    """Fetches weather history + 7-day forecast and upserts records."""
+    """Fetch weather history + 7-day forecast and upsert records."""
     end_at = date_to or datetime.now(timezone.utc)
     async with httpx.AsyncClient() as client:
         records = await fetch_weather_backfill(client, dateTo=end_at, dateFrom=date_from)
@@ -200,11 +200,11 @@ async def run_backfill() -> None:
         weather_range = crud.get_weather_date_range(session)
 
     if weather_range.latest is None:
-        logger.info("[startup] WEATHER — DB vide, backfill complet depuis BACKFILL_START_DEFAULT")
+        logger.info("[startup] WEATHER — empty DB, full backfill from BACKFILL_START_DEFAULT")
         weather_from = BACKFILL_START_DEFAULT
     else:
         logger.info(
-            "[startup] WEATHER — DB peuplée, reprise depuis latest=%s",
+            "[startup] WEATHER — populated DB, resume from latest=%s",
             weather_range.latest.isoformat(),
         )
         weather_from = weather_range.latest - timedelta(days=2)

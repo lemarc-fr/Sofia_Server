@@ -1,4 +1,4 @@
-"""CRUD pour la table `weather`."""
+"""CRUD operations for the `weather` table."""
 
 from datetime import datetime
 from typing import Optional
