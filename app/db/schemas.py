@@ -131,3 +131,32 @@ class RemitResponse(BaseModel):
     outage_profile: str
 
     model_config = {"from_attributes": True}
+
+
+# ---------------------------------------------------------------------------
+# WEATHER schemas
+# ---------------------------------------------------------------------------
+
+class WeatherBase(BaseModel):
+    time_from: datetime
+    time_to: datetime
+    wind_speed_120m: float
+    wind_speed_180m: float
+    source: str = "weather"
+
+
+class WeatherCreate(WeatherBase):
+    pass
+
+
+class WeatherResponse(WeatherBase):
+    model_config = {"from_attributes": True}
+
+
+class WeatherDateRange(BaseModel):
+    oldest: Optional[datetime]
+    latest: Optional[datetime]
+
+
+class WeatherLatestTimestamp(BaseModel):
+    time_from: Optional[datetime]

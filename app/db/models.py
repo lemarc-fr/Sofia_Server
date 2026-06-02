@@ -106,3 +106,35 @@ remit_idx_bmu_status = Index(
     RemitRecord.__table__.c.bmu_id,    # type: ignore[attr-defined]
     RemitRecord.__table__.c.event_status,  # type: ignore[attr-defined]
 )
+
+
+# ---------------------------------------------------------------------------
+# WEATHER table
+# ---------------------------------------------------------------------------
+
+class WeatherRecord(SQLModel, table=True):
+    """Weather forecast and history records from Open-Meteo."""
+
+    __tablename__ = "weather"
+
+    time_from: datetime = Field(
+        primary_key=True,
+        description="Start of weather window (UTC)",
+    )
+    time_to: datetime = Field(
+        description="End of weather window (UTC)",
+    )
+    wind_speed_120m: float = Field(
+        description="Wind speed at 120m",
+    )
+    wind_speed_180m: float = Field(
+        description="Wind speed at 180m",
+    )
+    source: str = Field(
+        default="weather",
+        max_length=32,
+        description="Data source tag",
+    )
+
+
+weather_idx_time_to = Index("ix_weather_time_to", WeatherRecord.__table__.c.time_to)  # type: ignore[attr-defined]

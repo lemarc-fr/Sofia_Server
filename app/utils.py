@@ -6,6 +6,10 @@ from typing import Literal
 
 BACKFILL_START_DEFAULT = datetime(2026, 4, 1, tzinfo=timezone.utc)
 INSIGHTS_BASE = "https://data.elexon.co.uk/bmrs/api/v1"
+WEATHER_API_BASE = "https://api.open-meteo.com/v1/forecast"
+WEATHER_LATITUDE = 55.21
+WEATHER_LONGITUDE = 2.33
+WEATHER_FORECAST_DAYS = 7
 
 BMU_IDS: list[str] = [
     "T_SOFOW-11",
