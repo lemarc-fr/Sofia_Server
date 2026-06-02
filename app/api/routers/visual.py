@@ -260,13 +260,13 @@ def visualise_generation_and_weather(
     full_img = _plot_overlay_base64(
         generation=generation,
         wind=wind,
-        title="Sofia Wind vs Production",
+        title="Sofia Wind Speed and Production",
         end_time=to_utc,
     )
     zoom_img = _plot_overlay_base64(
         generation=generation,
         wind=wind,
-        title="Sofia Wind vs Production (Zoom)",
+        title="Sofia Wind Speed and Production (Zoom)",
         end_time=to_utc,
         zoom_hours=zoom_hours,
     )

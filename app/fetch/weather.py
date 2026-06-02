@@ -46,6 +46,7 @@ async def fetch_weather_backfill(
         "latitude": WEATHER_LATITUDE,
         "longitude": WEATHER_LONGITUDE,
         "hourly": ["wind_speed_120m", "wind_speed_180m"],
+        "wind_speed_unit": "kmh",
         "start_date": dateFrom.astimezone(timezone.utc).date().isoformat(),
         "end_date": end_with_forecast.date().isoformat(),
         "timezone": "UTC",
