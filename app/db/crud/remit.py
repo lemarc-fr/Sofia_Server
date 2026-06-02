@@ -22,7 +22,7 @@ def insert_remit(session: Session, data: RemitCreate) -> RemitRecord:
 
     Retourne l'enregistrement final en base.
     """
-    existing = session.get(RemitRecord, data.mrid)
+    existing = session.get(RemitRecord, data.id)
 
     if existing:
         if data.revision_number >= existing.revision_number:

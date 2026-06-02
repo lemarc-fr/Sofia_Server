@@ -22,6 +22,8 @@ def _parse_openmeteo_hourly(payload: dict) -> list[dict]:
     size = min(len(times), len(wind_120), len(wind_180))
     records: list[dict] = []
     for idx in range(size):
+        if times[idx] is None or wind_120[idx] is None or wind_180[idx] is None:
+            continue
         time_from = datetime.fromisoformat(times[idx]).replace(tzinfo=timezone.utc)
         records.append(
             {

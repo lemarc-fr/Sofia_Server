@@ -44,6 +44,7 @@ def _save_remit_list(records: list[dict]) -> int:
                 crud.insert_remit(session, RemitCreate(**item))
                 saved += 1
             except Exception as exc:
+                session.rollback()
                 logger.warning("REMIT save error for %s: %s", item.get("id"), exc)
     return saved
 
