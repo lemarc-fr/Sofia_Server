@@ -15,6 +15,15 @@ from app.db.crud.remit import (
     list_remits,
     get_remit_by_id,
 )
+from app.db.crud.weather import (
+    upsert_weather,
+    upsert_weather_bulk,
+    get_weather_date_range,
+    get_weather_records,
+    get_latest_weather_time,
+    get_wind_series,
+    get_latest_weather_timestamp,
+)
 
 __all__ = [
     "upsert_pn",
@@ -30,4 +39,11 @@ __all__ = [
     "get_active_remits",
     "list_remits",
     "get_remit_by_id",
+    "upsert_weather",
+    "upsert_weather_bulk",
+    "get_weather_date_range",
+    "get_weather_records",
+    "get_latest_weather_time",
+    "get_wind_series",
+    "get_latest_weather_timestamp",
 ]

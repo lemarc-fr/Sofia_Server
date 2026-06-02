@@ -8,7 +8,7 @@ from sqlalchemy.pool import StaticPool
 import app as app_module
 from app.db import crud
 from app.db.database import get_session
-from app.db.schemas import PnCreate
+from app.db.schemas import PnCreate, WeatherCreate
 from app.utils import BMU_IDS
 
 
@@ -75,6 +75,20 @@ def _seed_sofia_generation(engine, at_time: datetime, base_level: float = 10.0):
             )
 
 
+def _seed_weather(engine, at_time: datetime, wind_120: float = 8.0, wind_180: float = 10.0):
+    with Session(engine) as session:
+        crud.upsert_weather(
+            session,
+            WeatherCreate(
+                time_from=at_time,
+                time_to=at_time + timedelta(hours=1),
+                wind_speed_120m=wind_120,
+                wind_speed_180m=wind_180,
+                source="weather",
+            ),
+        )
+
+
 def test_visual_pn_success(client_engine):
     client, engine = client_engine
     t1 = datetime(2026, 5, 23, 10, 0, tzinfo=timezone.utc)
@@ -119,3 +133,20 @@ def test_pn_top_production_route(client_engine):
     assert payload["last_7_days"]["max_mw"] == pytest.approx(886.0)
     assert payload["last_90_days"]["max_mw"] == pytest.approx(886.0)
     assert payload["last_30_days"]["max_mw"] == pytest.approx(886.0)
+
+
+def test_visual_all_success(client_engine):
+    client, engine = client_engine
+    t1 = datetime(2026, 5, 23, 10, 0, tzinfo=timezone.utc)
+    t2 = datetime(2026, 5, 23, 11, 0, tzinfo=timezone.utc)
+    _seed_sofia_generation(engine, t1, base_level=20.0)
+    _seed_sofia_generation(engine, t2, base_level=25.0)
+    _seed_weather(engine, t1, wind_120=9.0, wind_180=11.0)
+    _seed_weather(engine, t2, wind_120=10.0, wind_180=12.0)
+
+    response = client.get("/visual/all")
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/html")
+    assert response.text.count("data:image/png;base64,") == 2
+    assert "Sofia Wind Speed and Production" in response.text

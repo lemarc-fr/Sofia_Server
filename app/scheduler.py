@@ -12,9 +12,10 @@ from sqlmodel import Session
 
 from app.db.database import engine
 from app.db import crud
-from app.db.schemas import PnCreate, RemitCreate, PnLatestSettlementPeriod
-from app.fetch import fetch_pn_backfill, fetch_active_remit
+from app.db.schemas import PnCreate, RemitCreate, PnLatestSettlementPeriod, WeatherCreate
+from app.fetch import fetch_pn_backfill, fetch_active_remit, fetch_weather_backfill
 from app.fetch.pn import fetch_day_pn
+from app.utils import BACKFILL_START_DEFAULT
 
 logger = logging.getLogger(__name__)
 
@@ -47,6 +48,18 @@ def _save_remit_list(records: list[dict]) -> int:
     return saved
 
 
+def _save_weather_list(records: list[dict]) -> int:
+    saved = 0
+    with Session(engine) as session:
+        for item in records:
+            try:
+                crud.upsert_weather(session, WeatherCreate(**item))
+                saved += 1
+            except Exception as exc:
+                logger.warning("WEATHER save error for %s: %s", item.get("time_from"), exc)
+    return saved
+
+
 # ---------------------------------------------------------------------------
 # refresh_remit : partagé entre scheduler et route POST /remit/refresh
 # ---------------------------------------------------------------------------
@@ -62,6 +75,21 @@ async def refresh_remit() -> int:
     saved = _save_remit_list(records)
     logger.info("[remit] refresh : %d records saved", saved)
     return saved
+
+
+async def refresh_weather(
+    date_from: datetime = BACKFILL_START_DEFAULT,
+    date_to: datetime | None = None,
+) -> int:
+    """Fetch weather history + 7-day forecast and upsert records."""
+    end_at = date_to or datetime.now(timezone.utc)
+    async with httpx.AsyncClient() as client:
+        records = await fetch_weather_backfill(client, dateTo=end_at, dateFrom=date_from)
+    logger.info("[weather] %d records received from Open-Meteo", len(records))
+    saved = _save_weather_list(records)
+    logger.info("[weather] refresh : %d records saved", saved)
+    return saved
+
 
 async def fetch_next_pn():
     """Fetche le settlement period suivant le dernier enregistré (HH:15 et HH:45)."""
@@ -104,6 +132,20 @@ async def job_fetch_remit() -> None:
         await refresh_remit()
     except Exception as exc:
         logger.error("[scheduler] job_fetch_remit failed: %s", exc, exc_info=True)
+
+
+async def job_fetch_weather() -> None:
+    """Refresh weather history + forecast every hour."""
+    logger.info("[scheduler] job_fetch_weather start")
+    try:
+        with Session(engine) as session:
+            date_range = crud.get_weather_date_range(session)
+        if date_range.latest is None:
+            await refresh_weather(BACKFILL_START_DEFAULT)
+        else:
+            await refresh_weather(date_range.latest - timedelta(days=2))
+    except Exception as exc:
+        logger.error("[scheduler] job_fetch_weather failed: %s", exc, exc_info=True)
 
 
 # ---------------------------------------------------------------------------
@@ -153,6 +195,26 @@ async def run_backfill() -> None:
     except Exception as exc:
         logger.error("[startup] PN backfill failed: %s", exc, exc_info=True)
 
+    # --- WEATHER ---
+    with Session(engine) as session:
+        weather_range = crud.get_weather_date_range(session)
+
+    if weather_range.latest is None:
+        logger.info("[startup] WEATHER — empty DB, full backfill from BACKFILL_START_DEFAULT")
+        weather_from = BACKFILL_START_DEFAULT
+    else:
+        logger.info(
+            "[startup] WEATHER — populated DB, resume from latest=%s",
+            weather_range.latest.isoformat(),
+        )
+        weather_from = weather_range.latest - timedelta(days=2)
+
+    try:
+        saved = await refresh_weather(weather_from, now)
+        logger.info("[startup] WEATHER backfill : %d records saved", saved)
+    except Exception as exc:
+        logger.error("[startup] WEATHER backfill failed: %s", exc, exc_info=True)
+
     # --- REMIT : toujours rafraîchi ---
     try:
         saved = await refresh_remit()
@@ -183,6 +245,14 @@ def create_scheduler() -> AsyncIOScheduler:
         trigger=CronTrigger(minute="0", timezone="UTC"),
         id="fetch_remit",
         name="Fetch active REMITs",
+        max_instances=1,
+        misfire_grace_time=120,
+    )
+    scheduler.add_job(
+        job_fetch_weather,
+        trigger=CronTrigger(minute="5", timezone="UTC"),
+        id="fetch_weather",
+        name="Fetch weather history + forecast",
         max_instances=1,
         misfire_grace_time=120,
     )
