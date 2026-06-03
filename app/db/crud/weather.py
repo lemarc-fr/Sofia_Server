@@ -14,8 +14,7 @@ def upsert_weather(session: Session, data: WeatherCreate) -> WeatherRecord:
 
     if existing:
         existing.time_to = data.time_to
-        existing.wind_speed_120m = data.wind_speed_120m
-        existing.wind_speed_180m = data.wind_speed_180m
+        existing.wind_speed = data.wind_speed
         existing.source = data.source
         session.add(existing)
         session.commit()
@@ -73,14 +72,14 @@ def get_wind_series(
     statement = (
         select(
             WeatherRecord.time_from,
-            WeatherRecord.wind_speed_120m,
+            WeatherRecord.wind_speed,
         )
         .where(WeatherRecord.time_from >= time_from)
         .where(WeatherRecord.time_from <= time_to)
         .order_by(col(WeatherRecord.time_from))
     )
     rows = session.exec(statement).all()
-    return [{"time_from": ts, "wind_speed_120m": float(speed or 0.0)} for ts, speed in rows]
+    return [{"time_from": ts, "wind_speed": float(speed or 0.0)} for ts, speed in rows]
 
 
 def get_latest_weather_timestamp(session: Session) -> WeatherLatestTimestamp:

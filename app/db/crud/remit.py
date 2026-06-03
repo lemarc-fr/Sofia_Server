@@ -14,14 +14,6 @@ from app.db.schemas import RemitCreate
 # ---------------------------------------------------------------------------
 
 def insert_remit(session: Session, data: RemitCreate) -> RemitRecord:
-    """Insère un remit.
-
-    Si un remit avec le même `id` existe déjà :
-    - on le remplace si revision_number est supérieur ou égal.
-    - on ignore sinon (revision plus ancienne).
-
-    Retourne l'enregistrement final en base.
-    """
     existing = session.get(RemitRecord, data.mrid)
 
     if existing:

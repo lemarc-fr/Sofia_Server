@@ -89,21 +89,26 @@ def _plot_overlay_base64(
     g_times = [row["time_from"] for row in filtered_generation]
     g_values = [row["total_mw"] for row in filtered_generation]
     w_times = [row["time_from"] for row in filtered_wind]
-    w_values = [row["wind_speed_120m"] for row in filtered_wind]
+    w_values = [row["wind_speed"] for row in filtered_wind]
 
     plt.figure(figsize=(10, 5))
-    plt.plot(g_times, g_values, label="Generation (MW)")
-    plt.plot(w_times, w_values, label="Wind speed 120m (km/h)")
 
-    if zoom_hours is not None:
-        plt.xlim(start_zoom, end_time)
-        plt.title(f"{title} - Last {zoom_hours} Hours")
-    else:
-        plt.title(title)
+    ax1 = plt.gca()
+    ax2 = ax1.twinx()
 
-    plt.xlabel("Time")
-    plt.grid(True)
-    plt.legend()
+    ax1.plot(g_times, g_values, label="Generation (MW)", color="tab:blue")
+    ax2.plot(w_times, w_values, label="Wind speed 120m (km/h)", color="tab:orange")
+
+    ax1.set_xlabel("Time")
+    ax1.set_ylabel("Generation (MW)")
+    ax2.set_ylabel("Wind speed (km/h)")
+
+    ax1.grid(True)
+
+    lines1, labels1 = ax1.get_legend_handles_labels()
+    lines2, labels2 = ax2.get_legend_handles_labels()
+    ax1.legend(lines1 + lines2, labels1 + labels2)
+
     plt.tight_layout()
 
     buf = io.BytesIO()

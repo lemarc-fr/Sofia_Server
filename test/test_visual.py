@@ -82,8 +82,7 @@ def _seed_weather(engine, at_time: datetime, wind_120: float = 8.0, wind_180: fl
             WeatherCreate(
                 time_from=at_time,
                 time_to=at_time + timedelta(hours=1),
-                wind_speed_120m=wind_120,
-                wind_speed_180m=wind_180,
+                wind_speed=wind_120,
                 source="weather",
             ),
         )

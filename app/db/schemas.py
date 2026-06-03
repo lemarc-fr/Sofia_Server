@@ -140,8 +140,7 @@ class RemitResponse(BaseModel):
 class WeatherBase(BaseModel):
     time_from: datetime
     time_to: datetime
-    wind_speed_120m: float
-    wind_speed_180m: float
+    wind_speed: float
     source: str = "weather"
 
 

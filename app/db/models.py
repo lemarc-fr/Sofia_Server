@@ -15,9 +15,6 @@ class PnRecord(SQLModel, table=True):
     """
 
     __tablename__ = "pn"
-
-    # Composite PK géré via index unique ; SQLModel exige un PK simple ou composé.
-    # On utilise une PK composite string+datetime.
     bmu_id: str = Field(
         primary_key=True,
         max_length=32,
@@ -41,15 +38,8 @@ class PnRecord(SQLModel, table=True):
         max_length=16,
         description="Data source tag",
     )
-
-    # Pas besoin d'index explicite sur (bmu_id) : SQLModel/SQLAlchemy
-    # crée automatiquement un index sur le PK composite qui couvre
-    # les requêtes filtrées par bmu_id en tête.
-    # Index supplémentaire sur time_from seul pour les range queries.
     class Config:
-        # SQLAlchemy table args passés via __table_args__ ci-dessous
         pass
-
 
 # Index supplémentaire déclaré après la classe (SQLAlchemy-style)
 from sqlalchemy import Index  # noqa: E402
@@ -72,9 +62,8 @@ class RemitRecord(SQLModel, table=True):
 
     __tablename__ = "remit"
 
-    # id est fourni par l'API (entier Elexon), on l'utilise comme PK.
-    id: int = Field(primary_key=True)
-    mrid: str = Field(max_length=128)
+    id: int = Field()
+    mrid: str = Field(primary_key=True, max_length=128)
     revision_number: int = Field(default=0)
     bmu_id: str = Field(max_length=32, index=True)
     participant_id: str = Field(max_length=64, default="")
@@ -124,11 +113,8 @@ class WeatherRecord(SQLModel, table=True):
     time_to: datetime = Field(
         description="End of weather window (UTC)",
     )
-    wind_speed_120m: float = Field(
-        description="Wind speed at 120m",
-    )
-    wind_speed_180m: float = Field(
-        description="Wind speed at 180m",
+    wind_speed: float = Field(
+        description="Wind speed at 100m",
     )
     source: str = Field(
         default="weather",

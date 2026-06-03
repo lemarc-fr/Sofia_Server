@@ -15,6 +15,7 @@ from app.db import crud
 from app.db.schemas import PnCreate, RemitCreate, PnLatestSettlementPeriod, WeatherCreate
 from app.fetch import fetch_pn_backfill, fetch_active_remit, fetch_weather_backfill
 from app.fetch.pn import fetch_day_pn
+from app.fetch.weather import fetch_weather_forecast
 from app.utils import BACKFILL_START_DEFAULT
 
 logger = logging.getLogger(__name__)
@@ -84,7 +85,7 @@ async def refresh_weather(
     """Fetch weather history + 7-day forecast and upsert records."""
     end_at = date_to or datetime.now(timezone.utc)
     async with httpx.AsyncClient() as client:
-        records = await fetch_weather_backfill(client, dateTo=end_at, dateFrom=date_from)
+        records = await fetch_weather_forecast(client)
     logger.info("[weather] %d records received from Open-Meteo", len(records))
     saved = _save_weather_list(records)
     logger.info("[weather] refresh : %d records saved", saved)
