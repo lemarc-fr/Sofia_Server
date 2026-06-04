@@ -79,11 +79,8 @@ async def refresh_remit() -> int:
 
 
 async def refresh_weather(
-    date_from: datetime = BACKFILL_START_DEFAULT,
-    date_to: datetime | None = None,
 ) -> int:
     """Fetch weather history + 7-day forecast and upsert records."""
-    end_at = date_to or datetime.now(timezone.utc)
     async with httpx.AsyncClient() as client:
         records = await fetch_weather_forecast(client)
     logger.info("[weather] %d records received from Open-Meteo", len(records))
@@ -142,9 +139,9 @@ async def job_fetch_weather() -> None:
         with Session(engine) as session:
             date_range = crud.get_weather_date_range(session)
         if date_range.latest is None:
-            await refresh_weather(BACKFILL_START_DEFAULT)
+            await refresh_weather()
         else:
-            await refresh_weather(date_range.latest - timedelta(days=2))
+            await refresh_weather()
     except Exception as exc:
         logger.error("[scheduler] job_fetch_weather failed: %s", exc, exc_info=True)
 
@@ -197,21 +194,10 @@ async def run_backfill() -> None:
         logger.error("[startup] PN backfill failed: %s", exc, exc_info=True)
 
     # --- WEATHER ---
-    with Session(engine) as session:
-        weather_range = crud.get_weather_date_range(session)
-
-    if weather_range.latest is None:
-        logger.info("[startup] WEATHER — empty DB, full backfill from BACKFILL_START_DEFAULT")
-        weather_from = BACKFILL_START_DEFAULT
-    else:
-        logger.info(
-            "[startup] WEATHER — populated DB, resume from latest=%s",
-            weather_range.latest.isoformat(),
-        )
-        weather_from = weather_range.latest - timedelta(days=2)
-
     try:
-        saved = await refresh_weather(weather_from, now)
+        async with httpx.AsyncClient() as client:
+            records = await fetch_weather_backfill(client, now)
+        saved = _save_weather_list(records)
         logger.info("[startup] WEATHER backfill : %d records saved", saved)
     except Exception as exc:
         logger.error("[startup] WEATHER backfill failed: %s", exc, exc_info=True)
