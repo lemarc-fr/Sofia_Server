@@ -27,6 +27,7 @@ LOGGING_CONFIG = {
         "watchfiles": {"level": "INFO", "propagate": True},
         "apscheduler": {"level": "INFO", "propagate": True},
         "httpx": {"level": "INFO", "propagate": False},
+        "app.fetch.pn": {"level": "INFO", "propagate": False},
     },
 }
 

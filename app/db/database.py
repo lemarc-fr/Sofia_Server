@@ -21,7 +21,6 @@ engine = create_engine(
     echo=False,          # passer à True pour debug SQL
 )
 
-
 def init_db() -> None:
     """Crée toutes les tables et index si non existants.
 

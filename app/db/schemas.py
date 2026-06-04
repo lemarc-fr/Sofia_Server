@@ -151,7 +151,6 @@ class WeatherCreate(WeatherBase):
 class WeatherResponse(WeatherBase):
     model_config = {"from_attributes": True}
 
-
 class WeatherDateRange(BaseModel):
     oldest: Optional[datetime]
     latest: Optional[datetime]

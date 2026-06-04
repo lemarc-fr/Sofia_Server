@@ -1,19 +1,3 @@
-"""
-Model :
-[
-    {
-      "bmu_id": "T_SOFOW-22",
-      "time_from": "2026-05-23T20:00:00Z",
-      "time_to": "2026-05-23T20:30:00Z",
-      "settlement_period": 43,
-      "level_mw": 0.0,
-      "source": "pn"
-    },
-    ...
-]
-
-"""
-import logging
 import asyncio
 import json
 import logging
@@ -63,7 +47,7 @@ async def fetch_period_pn(
     resp.raise_for_status()
     payload = resp.json()
     data = payload.get("data", [])
-    logger.info(f"{params} -> {len(data)} ({resp.status_code})")
+    logger.debug(f"{params} -> {len(data)} ({resp.status_code})")
     return _parse_pn(data)
 
 async def fetch_day_pn(

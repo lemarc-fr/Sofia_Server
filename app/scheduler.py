@@ -1,5 +1,3 @@
-# TODO : gérer dynamiquement le 48 
-
 """Tâches périodiques et backfill au démarrage."""
 
 import logging
@@ -16,10 +14,8 @@ from app.db.schemas import PnCreate, RemitCreate, PnLatestSettlementPeriod, Weat
 from app.fetch import fetch_pn_backfill, fetch_active_remit, fetch_weather_backfill
 from app.fetch.pn import fetch_day_pn
 from app.fetch.weather import fetch_weather_forecast
-from app.utils import BACKFILL_START_DEFAULT
 
 logger = logging.getLogger(__name__)
-
 
 # ---------------------------------------------------------------------------
 # Helpers : persistance en base
@@ -59,11 +55,6 @@ def _save_weather_list(records: list[dict]) -> int:
             except Exception as exc:
                 logger.warning("WEATHER save error for %s: %s", item.get("time_from"), exc)
     return saved
-
-
-# ---------------------------------------------------------------------------
-# refresh_remit : partagé entre scheduler et route POST /remit/refresh
-# ---------------------------------------------------------------------------
 
 async def refresh_remit() -> int:
     """Fetche et upsert tous les REMIT actifs.
@@ -136,12 +127,7 @@ async def job_fetch_weather() -> None:
     """Refresh weather history + forecast every hour."""
     logger.info("[scheduler] job_fetch_weather start")
     try:
-        with Session(engine) as session:
-            date_range = crud.get_weather_date_range(session)
-        if date_range.latest is None:
-            await refresh_weather()
-        else:
-            await refresh_weather()
+        await refresh_weather()
     except Exception as exc:
         logger.error("[scheduler] job_fetch_weather failed: %s", exc, exc_info=True)
 
@@ -151,17 +137,6 @@ async def job_fetch_weather() -> None:
 # ---------------------------------------------------------------------------
 
 async def run_backfill() -> None:
-    """Backfill intelligent au démarrage.
-
-    PN :
-      - DB vide    → backfill complet depuis BACKFILL_START_DEFAULT jusqu'à now
-      - DB peuplée → backfill partiel depuis la dernière date connue jusqu'à now
-                     (comble uniquement le trou depuis le dernier arrêt)
-                     L'upsert garantit qu'aucun doublon n'est créé.
-
-    REMIT :
-      - Toujours rafraîchi (les REMIT actifs changent sans prévenir).
-    """
     logger.info("[startup] Backfill start")
     now = datetime.now(timezone.utc)
 
