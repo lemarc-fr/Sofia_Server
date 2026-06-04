@@ -10,8 +10,10 @@ from sqlmodel import Session
 
 from app.db.database import engine
 from app.db import crud
-from app.db.schemas import PnCreate, RemitCreate, PnLatestSettlementPeriod, WeatherCreate
+from app.db.schemas import PnCreate, RemitCreate, PnLatestSettlementPeriod, WeatherCreate, B1610Create, \
+    B1610LatestSettlementPeriod
 from app.fetch import fetch_pn_backfill, fetch_active_remit, fetch_weather_backfill
+from app.fetch.b1610 import fetch_day_b1610, fetch_b1610_backfill
 from app.fetch.pn import fetch_day_pn
 from app.fetch.weather import fetch_weather_forecast
 
@@ -32,6 +34,16 @@ def _save_pn_list(records: list[dict]) -> int:
                 logger.warning("PN save error for %s: %s", item.get("bmu_id"), exc)
     return saved
 
+def _save_b1610_list(records: list[dict]) -> int:
+    saved = 0
+    with Session(engine) as session:
+        for item in records:
+            try:
+                crud.upsert_b1610(session, B1610Create(**item))
+                saved += 1
+            except Exception as exc:
+                logger.warning("B1610 save error for %s: %s", item.get("bmu_id"), exc)
+    return saved
 
 def _save_remit_list(records: list[dict]) -> int:
     saved = 0
@@ -107,12 +119,41 @@ async def fetch_next_pn():
         records = None
     return records
 
+async def fetch_next_b1610():
+    logger.info("[scheduler] job_fetch_next_b1610 start")
+
+    with Session(engine) as session:
+        lsp: B1610LatestSettlementPeriod = crud.get_latest_settlement_period_b1610(session)
+
+    if lsp.settlement_period is None or lsp.time_from is None:
+        logger.warning("[scheduler_b1610] Aucun settlement period connu en base")
+        return None
+
+    logger.info(
+        "[scheduler_b1610] lsp: bmu_id=%s period=%s time_from=%s",
+        lsp.bmu_id, lsp.settlement_period, lsp.time_from,
+    )
+
+    try:
+        async with httpx.AsyncClient() as client:
+            records = await fetch_day_b1610(client, lsp.time_from + timedelta(days=1))
+            records += await fetch_day_b1610(client, lsp.time_from)
+        saved = _save_b1610_list(records)
+        logger.info("[scheduler] job_fetch_next_b1610 : %d records saved", saved)
+    except Exception as exc:
+        logger.error("[scheduler] job_fetch_next_b1610 failed: %s", exc, exc_info=True)
+        records = None
+    return records
+
 # ---------------------------------------------------------------------------
 # Jobs scheduler
 # ---------------------------------------------------------------------------
 
 async def job_fetch_next_pn() -> None:
     await fetch_next_pn()
+
+async def job_fetch_next_b1610() -> None:
+    await fetch_next_b1610()
 
 async def job_fetch_remit() -> None:
     """Rafraîchit les REMIT actifs (HH:00)."""
@@ -184,6 +225,17 @@ async def run_backfill() -> None:
     except Exception as exc:
         logger.error("[startup] REMIT refresh failed: %s", exc, exc_info=True)
 
+    try:
+        async with httpx.AsyncClient() as client:
+            b1610_records = await fetch_b1610_backfill(
+                client,
+                dateTo=now-timedelta(days=4),
+            )
+        saved = _save_b1610_list(b1610_records)
+        logger.info("[startup] B1610 backfill : %d records saved", saved)
+    except Exception as exc:
+        logger.error("[startup] B1610 backfill failed: %s", exc, exc_info=True)
+
     logger.info("[startup] Backfill complete")
 
 
@@ -217,6 +269,14 @@ def create_scheduler() -> AsyncIOScheduler:
         name="Fetch weather history + forecast",
         max_instances=1,
         misfire_grace_time=120,
+    )
+    scheduler.add_job(
+        job_fetch_next_b1610,
+        trigger=CronTrigger(minute="15,45,00,30", timezone="UTC"),
+        id="fetch_next_b1610",
+        name="Fetch B1610 next settlement period",
+        max_instances=1,
+        misfire_grace_time=60,
     )
 
     return scheduler

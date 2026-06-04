@@ -1,7 +1,7 @@
 import asyncio
 import json
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 import httpx
 
 from app.utils import INSIGHTS_BASE, BMU_IDS, BACKFILL_START_DEFAULT, _UK_TZ
@@ -99,10 +99,9 @@ async def fetch_pn_backfill(
 
 if __name__ == "__main__":
     import httpx
-    import datetime
 
     async def main():
-        date = datetime.datetime(2026, 5, 23, tzinfo=datetime.timezone.utc)
+        date = datetime(2026, 5, 23, tzinfo=timezone.utc)
 
         async with httpx.AsyncClient() as client:
             slots = await fetch_pn_backfill(client, date)

@@ -25,6 +25,16 @@ from app.db.crud.weather import (
     get_latest_weather_timestamp,
 )
 
+from app.db.crud.b1610 import (
+    upsert_b1610,
+    upsert_b1610_bulk,
+    get_b1610_records,
+    get_latest_settlement_period_b1610,
+    get_latest_b1610_time,
+    get_top_production_windows,
+    get_generation_series_b1610,
+)
+
 __all__ = [
     "upsert_pn",
     "upsert_pn_bulk",
@@ -46,4 +56,11 @@ __all__ = [
     "get_latest_weather_time",
     "get_wind_series",
     "get_latest_weather_timestamp",
+    "upsert_b1610",
+    "upsert_b1610_bulk",
+    "get_b1610_records",
+    "get_latest_settlement_period_b1610",
+    "get_latest_b1610_time",
+    "get_top_production_windows",
+    "get_generation_series_b1610",
 ]

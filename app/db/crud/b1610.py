@@ -1,0 +1,163 @@
+from datetime import datetime, timedelta, timezone
+from typing import Optional
+
+from sqlmodel import Session, select, func, col
+
+from app.db.models import B1610Record
+from app.db.schemas import (
+    B1610TopProductionPoint, B1610TopProductionWindows, B1610LatestSettlementPeriod, B1610Create
+)
+
+# ---------------------------------------------------------------------------
+# Upsert
+# ---------------------------------------------------------------------------
+
+def upsert_b1610(session: Session, data: B1610Create) -> B1610Record:
+    existing = session.get(B1610Record, (data.bmu_id, data.time_from))
+
+    if existing:
+        existing.time_to = data.time_to
+        existing.quantity = data.quantity
+        session.add(existing)
+        session.commit()
+        session.refresh(existing)
+        return existing
+
+    record = B1610Record(**data.model_dump())
+    session.add(record)
+    session.commit()
+    session.refresh(record)
+    return record
+
+
+def upsert_b1610_bulk(session: Session, records: list[B1610Create]) -> int:
+    """Upsert en lot. Retourne le nombre d'enregistrements traités."""
+    for item in records:
+        upsert_b1610(session, item)
+    return len(records)
+
+def get_b1610_records(
+    session: Session,
+    bmu_id: str,
+    time_from: datetime,
+    time_to: datetime,
+) -> list[B1610Record]:
+
+    statement = (
+        select(B1610Record)
+        .where(B1610Record.bmu_id == bmu_id)
+        .where(B1610Record.time_from >= time_from)
+        .where(B1610Record.time_from < time_to)
+        .order_by(col(B1610Record.time_from))
+    )
+    return list(session.exec(statement).all())
+
+
+def get_latest_b1610_time(
+    session: Session,
+    bmu_ids: list[str],
+) -> Optional[datetime]:
+    statement = (
+        select(func.max(col(B1610Record.time_from)))
+        .where(B1610Record.bmu_id.in_(bmu_ids))
+    )
+    return session.exec(statement).one()
+
+def _get_top_aggregated_generation(
+    session: Session,
+    bmu_ids: list[str],
+    since: Optional[datetime] = None,
+) -> B1610TopProductionPoint:
+    total_quantity_expr = func.sum(col(B1610Record.quantity)).label("quantity")
+    statement = (
+        select(
+            B1610Record.time_from,
+            total_quantity_expr,
+        )
+        .where(B1610Record.bmu_id.in_(bmu_ids))
+    )
+    if since is not None:
+        statement = statement.where(B1610Record.time_from >= since)
+
+    statement = (
+        statement
+        .group_by(B1610Record.time_from)
+        .order_by(total_quantity_expr.desc(), col(B1610Record.time_from).desc())
+        .limit(1)
+    )
+    row = session.exec(statement).first()
+    if not row:
+        return B1610TopProductionPoint()
+
+    ts, quantity = row
+    return B1610TopProductionPoint(quantity=float(quantity or 0.0), max_date=ts)
+
+
+def get_top_production_windows(
+    session: Session,
+    bmu_ids: list[str],
+) -> B1610TopProductionWindows:
+    latest_time = get_latest_b1610_time(session, bmu_ids)
+    if latest_time is None:
+        empty = B1610TopProductionPoint()
+        return B1610TopProductionWindows(
+            all_time=empty,
+            last_7_days=empty,
+            last_30_days=empty,
+            last_90_days=empty,
+        )
+
+    latest_utc = latest_time if latest_time.tzinfo else latest_time.replace(tzinfo=timezone.utc)
+    last_7_days_since = latest_utc - timedelta(days=7)
+    last_90_days_since = latest_utc - timedelta(days=90)
+    last_30_days_since = latest_utc - timedelta(days=30)
+
+    return B1610TopProductionWindows(
+        all_time=_get_top_aggregated_generation(session, bmu_ids),
+        last_7_days=_get_top_aggregated_generation(session, bmu_ids, since=last_7_days_since),
+        last_30_days=_get_top_aggregated_generation(session, bmu_ids, since=last_30_days_since),
+        last_90_days=_get_top_aggregated_generation(session, bmu_ids, since=last_90_days_since),
+    )
+
+def get_latest_settlement_period_b1610(
+    session: Session,
+    bmu_id: Optional[str] = None,
+) -> B1610LatestSettlementPeriod:
+    statement = select(B1610Record).order_by(
+        col(B1610Record.time_from).desc(),
+        col(B1610Record.settlement_period).desc(),
+    )
+    if bmu_id:
+        statement = statement.where(B1610Record.bmu_id == bmu_id)
+
+    record = session.exec(statement.limit(1)).first()
+
+    return B1610LatestSettlementPeriod(
+        bmu_id=record.bmu_id if record else (bmu_id or ""),
+        settlement_period=record.settlement_period if record else None,
+        time_from=record.time_from if record else None,
+    )
+
+def get_generation_series_b1610(
+    session: Session,
+    bmu_ids: list[str],
+    time_from: datetime,
+    time_to: datetime,
+) -> list[dict]:
+    """Return aggregated generation (MW) per timestamp."""
+    statement = (
+        select(
+            B1610Record.time_from,
+            func.sum(col(B1610Record.quantity)).label("quantity"),
+        )
+        .where(B1610Record.bmu_id.in_(bmu_ids))
+        .where(B1610Record.time_from >= time_from)
+        .where(B1610Record.time_from <= time_to)
+        .group_by(B1610Record.time_from)
+        .order_by(col(B1610Record.time_from))
+    )
+    rows = session.exec(statement).all()
+    return [
+        {"time_from": ts, "quantity": float(quantity or 0.0)}
+        for ts, quantity in rows
+    ]

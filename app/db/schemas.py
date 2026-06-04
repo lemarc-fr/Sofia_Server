@@ -158,3 +158,42 @@ class WeatherDateRange(BaseModel):
 
 class WeatherLatestTimestamp(BaseModel):
     time_from: Optional[datetime]
+
+
+class B1610Base(BaseModel):
+    bmu_id: str
+    time_from: datetime
+    time_to: datetime
+    quantity: float
+    settlement_period: int
+
+    @field_validator("bmu_id")
+    @classmethod
+    def bmu_id_must_be_known(cls, v: str) -> str:
+        if v not in BMU_IDS:
+            raise ValueError(f"bmu_id '{v}' not in allowed list: {BMU_IDS}")
+        return v
+
+class B1610TopProductionPoint(BaseModel):
+    quantity: float = 0.0
+    max_date: Optional[datetime] = None
+
+
+class B1610TopProductionWindows(BaseModel):
+    all_time: B1610TopProductionPoint = Field(description="Top production for all available data.")
+    last_7_days: B1610TopProductionPoint = Field(description="Top production over the last 7 days.")
+    last_30_days: B1610TopProductionPoint = Field(description="Top production over the last 30 days.")
+    last_90_days: B1610TopProductionPoint = Field(description="Top production over the last 90 days.")
+
+class B1610LatestSettlementPeriod(BaseModel):
+    bmu_id: str
+    settlement_period: Optional[int]
+    time_from: Optional[datetime]
+
+class B1610Create(B1610Base):
+    """Payload entrant pour upsert."""
+    pass
+
+class B1610Response(B1610Base):
+    """Réponse API."""
+    model_config = {"from_attributes": True}

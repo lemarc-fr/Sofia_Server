@@ -124,3 +124,24 @@ class WeatherRecord(SQLModel, table=True):
 
 
 weather_idx_time_to = Index("ix_weather_time_to", WeatherRecord.__table__.c.time_to)  # type: ignore[attr-defined]
+
+class B1610Record(SQLModel, table=True):
+    __tablename__ = "b1610"
+    bmu_id: str = Field(
+        primary_key=True,
+        max_length=32,
+        description="BMU identifier",
+    )
+    time_from: datetime = Field(
+        primary_key=True,
+        description="Start of the half-hour window (UTC)",
+    )
+    time_to: datetime = Field(
+        description="End of the half-hour window (UTC)",
+    )
+    quantity: float = Field(
+        description="MWh",
+    )
+    settlement_period: int = Field(
+        description="Settlement period number (1–50)",
+    )
