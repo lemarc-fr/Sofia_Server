@@ -1,15 +1,19 @@
 """Fetch weather history + forecast from Open-Meteo."""
+"""
+https://archive-api.open-meteo.com/v1/archive?latitude=52.52&longitude=13.41&start_date=2026-04-01&end_date=2026-06-04&hourly=wind_speed_100m
 
+"""
 from datetime import datetime, timedelta, timezone
 
 import httpx
 
-from app.utils import (
-    BACKFILL_START_DEFAULT,
-    WEATHER_LATITUDE,
-    WEATHER_LONGITUDE,
-    WEATHER_FORECAST_DAYS, WEATHER_API_ARCHIVE, WEATHER_API_FORECAST,
-)
+from app.utils import BACKFILL_START_DEFAULT
+
+WEATHER_API_FORECAST = "https://api.open-meteo.com/v1/forecast"
+WEATHER_API_ARCHIVE = "https://archive-api.open-meteo.com/v1/archive"
+WEATHER_LATITUDE = 55.21
+WEATHER_LONGITUDE = 2.33
+WEATHER_FORECAST_DAYS = 7
 
 def _parse_openmeteo_hourly(payload: dict) -> list[dict]:
     hourly = payload["hourly"]
@@ -94,8 +98,18 @@ if __name__ == "__main__":
         )
 
         async with httpx.AsyncClient() as client:
-            slots = await fetch_weather_backfill(client, date)
-            slots += await fetch_weather_forecast(client)
+            try :
+                back = await fetch_weather_backfill(client, date)
+            except httpx.HTTPStatusError as exc:
+                print(f"Error fetching backfill: {exc}")
+                back = []
+            try :
+                a = await fetch_weather_forecast(client)
+            except httpx.HTTPStatusError as exc:
+                print(f"Error fetching forecast: {exc}")
+                a = []
+
+        slots = back + a
 
         times = [slot["time_from"] for slot in slots]
         winds = [slot["wind_speed"] for slot in slots]
