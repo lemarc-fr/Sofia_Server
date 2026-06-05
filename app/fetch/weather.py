@@ -1,7 +1,7 @@
 """Fetch weather history + forecast from Open-Meteo."""
 """
 https://archive-api.open-meteo.com/v1/archive?latitude=52.52&longitude=13.41&start_date=2026-04-01&end_date=2026-06-04&hourly=wind_speed_100m
-
+https://api.open-meteo.com/v1/forecast?latitude=55.21&longitude=2.33&hourly=wind_speed_120m&past_days=7&forecast_days=3
 """
 from datetime import datetime, timedelta, timezone
 
@@ -13,7 +13,7 @@ WEATHER_API_FORECAST = "https://api.open-meteo.com/v1/forecast"
 WEATHER_API_ARCHIVE = "https://archive-api.open-meteo.com/v1/archive"
 WEATHER_LATITUDE = 55.21
 WEATHER_LONGITUDE = 2.33
-WEATHER_FORECAST_DAYS = 7
+WEATHER_FORECAST_DAYS = 3
 
 def _parse_openmeteo_hourly(payload: dict) -> list[dict]:
     hourly = payload["hourly"]
@@ -71,6 +71,7 @@ async def fetch_weather_forecast(
         "longitude": WEATHER_LONGITUDE,
         "hourly": "wind_speed_120m",
         "forecast_days": forecast_days,
+        "past_days": 7
     }
 
     response = await client.get(
