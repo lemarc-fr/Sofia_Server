@@ -136,8 +136,8 @@ async def fetch_next_b1610():
 
     try:
         async with httpx.AsyncClient() as client:
-            records = await fetch_day_b1610(client, lsp.time_from + timedelta(days=1))
-            records += await fetch_day_b1610(client, lsp.time_from)
+            for i in range(-3, 3, 1):
+                records = await fetch_day_b1610(client, lsp.time_from + timedelta(days=i))
         saved = _save_b1610_list(records)
         logger.info("[scheduler] job_fetch_next_b1610 : %d records saved", saved)
     except Exception as exc:
