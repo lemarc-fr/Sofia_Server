@@ -43,7 +43,7 @@ def _plot_base64(
         ]
 
     times = [row["time_from"] for row in filtered_generation]
-    values = [row["quantity"] for row in filtered_generation]
+    values = [row.get("quantity", row.get("total_mw")) for row in filtered_generation]
 
     plt.figure(figsize=(10, 5))
     plt.plot(times, values, label="Generation (MW)")
