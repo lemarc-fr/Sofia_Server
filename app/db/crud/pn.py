@@ -23,15 +23,12 @@ def upsert_pn(session: Session, data: PnCreate) -> PnRecord:
     """Insert ou update un enregistrement PN.
 
     La PK est (bmu_id, time_from) : si l'enregistrement existe déjà,
-    on le met à jour (level_mw, time_to, settlement_period, source peuvent changer).
+    on met à jour level_mw.
     """
     existing = session.get(PnRecord, (data.bmu_id, data.time_from))
 
     if existing:
-        existing.time_to = data.time_to
-        existing.settlement_period = data.settlement_period
         existing.level_mw = data.level_mw
-        existing.source = data.source
         session.add(existing)
         session.commit()
         session.refresh(existing)
@@ -55,7 +52,7 @@ def upsert_pn_bulk(session: Session, records: list[PnCreate]) -> int:
     stmt = sqlite_insert(table)
     stmt = stmt.on_conflict_do_update(
         index_elements=[table.c.bmu_id, table.c.time_from],
-        set_={name: stmt.excluded[name] for name in ("time_to", "settlement_period", "level_mw", "source")},
+        set_={"level_mw": stmt.excluded.level_mw},
     )
     session.exec(stmt, params=[r.model_dump() for r in records])
     session.commit()
@@ -90,8 +87,7 @@ def get_pn_records(
 ) -> list[PnRecord]:
     """Retourne tous les enregistrements PN pour un BMU dans une fenêtre temporelle.
 
-    Inclut les enregistrements dont la fenêtre [time_from, time_to] chevauche
-    l'intervalle demandé.
+    Inclut les settlement periods qui commencent dans [time_from, time_to[.
     """
     statement = (
         select(PnRecord)
@@ -107,10 +103,7 @@ def get_latest_settlement_period(
     session: Session,
     bmu_id: Optional[str] = None,
 ) -> PnLatestSettlementPeriod:
-    statement = select(PnRecord).order_by(
-        col(PnRecord.time_from).desc(),
-        col(PnRecord.settlement_period).desc(),
-    )
+    statement = select(PnRecord).order_by(col(PnRecord.time_from).desc())
     if bmu_id:
         statement = statement.where(PnRecord.bmu_id == bmu_id)
 

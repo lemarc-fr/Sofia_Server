@@ -67,10 +67,7 @@ def _seed_sofia_generation(engine, at_time: datetime, base_level: float = 10.0):
                 PnCreate(
                     bmu_id=bmu,
                     time_from=at_time,
-                    time_to=at_time + timedelta(minutes=30),
-                    settlement_period=1,
                     level_mw=base_level + idx,
-                    source="pn",
                 ),
             )
 
@@ -81,9 +78,7 @@ def _seed_weather(engine, at_time: datetime, wind_120: float = 8.0, wind_180: fl
             session,
             WeatherCreate(
                 time_from=at_time,
-                time_to=at_time + timedelta(hours=1),
                 wind_speed=wind_120,
-                source="weather",
             ),
         )
 

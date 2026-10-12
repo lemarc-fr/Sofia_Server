@@ -4,7 +4,7 @@ Utilise une DB SQLite en mémoire — aucun fichier créé sur disque.
 """
 
 import pytest
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from sqlmodel import Session, SQLModel, create_engine
 
 # Patch DB_PATH avant import du reste
@@ -32,14 +32,12 @@ def session_fixture():
 # PN tests
 # ---------------------------------------------------------------------------
 
-def _pn(bmu_id="T_SOFOW-22", sp=43, level=0.0) -> PnCreate:
+def _pn(bmu_id="T_SOFOW-22", level=0.0) -> PnCreate:
+    # 20:00 UTC = 21:00 à Londres (heure d'été) : settlement period 43
     return PnCreate(
         bmu_id=bmu_id,
         time_from=datetime(2026, 5, 23, 20, 0, tzinfo=timezone.utc),
-        time_to=datetime(2026, 5, 23, 20, 30, tzinfo=timezone.utc),
-        settlement_period=sp,
         level_mw=level,
-        source="pn",
     )
 
 
@@ -74,7 +72,7 @@ def test_get_pn_records(session):
 
 
 def test_latest_settlement_period(session):
-    crud.upsert_pn(session, _pn(sp=43))
+    crud.upsert_pn(session, _pn())
     lsp = crud.get_latest_settlement_period(session, "T_SOFOW-22")
     assert lsp.settlement_period == 43
 
@@ -92,10 +90,7 @@ def test_get_top_production_windows(session):
                 PnCreate(
                     bmu_id=bmu,
                     time_from=at_time,
-                    time_to=at_time + timedelta(minutes=30),
-                    settlement_period=1,
                     level_mw=base_mw + idx,
-                    source="pn",
                 ),
             )
 
@@ -120,8 +115,6 @@ def test_invalid_bmu_id():
         PnCreate(
             bmu_id="T_INVALID",
             time_from=datetime(2026, 5, 23, 20, 0, tzinfo=timezone.utc),
-            time_to=datetime(2026, 5, 23, 20, 30, tzinfo=timezone.utc),
-            settlement_period=1,
             level_mw=0.0,
         )
 

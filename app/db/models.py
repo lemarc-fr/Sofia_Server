@@ -1,20 +1,39 @@
-from datetime import datetime
+"""Tables SQLite.
+
+Les séries (pn, b1610, weather) ne stockent que le début de chaque pas de temps :
+la fin (+30 min, +1 h pour le vent) et le numéro de settlement period s'en
+déduisent (voir app.utils.settlement_period). Ce sont des tables WITHOUT ROWID :
+les lignes sont rangées directement dans l'index de la clé primaire.
+"""
+
+from datetime import datetime, timedelta
 from typing import Optional
 from sqlmodel import Field, SQLModel
+
+from app.utils import HALF_HOUR, settlement_period as _settlement_period
+
+
+class _HalfHourMixin:
+    """Valeurs dérivées de time_from pour une ligne d'une demi-heure."""
+
+    @property
+    def time_to(self) -> datetime:
+        return self.time_from + HALF_HOUR
+
+    @property
+    def settlement_period(self) -> int:
+        return _settlement_period(self.time_from)
 
 
 # ---------------------------------------------------------------------------
 # PN table
 # ---------------------------------------------------------------------------
 
-class PnRecord(SQLModel, table=True):
-    """Physical Notification record.
-
-    Primary key: (bmu_id, time_from) — une notification remplace la précédente
-    pour le même BMU + fenêtre temporelle.
-    """
+class PnRecord(_HalfHourMixin, SQLModel, table=True):
+    """Physical Notification : production annoncée, moyenne sur le settlement period."""
 
     __tablename__ = "pn"
+    __table_args__ = {"sqlite_with_rowid": False}
     bmu_id: str = Field(
         primary_key=True,
         max_length=32,
@@ -22,35 +41,14 @@ class PnRecord(SQLModel, table=True):
     )
     time_from: datetime = Field(
         primary_key=True,
-        description="Start of the half-hour window (UTC)",
-    )
-    time_to: datetime = Field(
-        description="End of the half-hour window (UTC)",
-    )
-    settlement_period: int = Field(
-        description="Settlement period number (1–50)",
+        description="Start of the settlement period (UTC)",
     )
     level_mw: float = Field(
-        description="PN level in MW",
+        description="PN level in MW (mean over the settlement period)",
     )
-    source: str = Field(
-        default="pn",
-        max_length=16,
-        description="Data source tag",
-    )
-    class Config:
-        pass
 
 # Index supplémentaire déclaré après la classe (SQLAlchemy-style)
 from sqlalchemy import Index  # noqa: E402
-
-pn_idx_time_from = Index("ix_pn_time_from", PnRecord.__table__.c.time_from)  # type: ignore[attr-defined]
-pn_idx_bmu_time = Index(
-    "ix_pn_bmu_time_range",
-    PnRecord.__table__.c.bmu_id,  # type: ignore[attr-defined]
-    PnRecord.__table__.c.time_from,  # type: ignore[attr-defined]
-    PnRecord.__table__.c.time_to,  # type: ignore[attr-defined]
-)
 
 
 # ---------------------------------------------------------------------------
@@ -102,31 +100,29 @@ remit_idx_bmu_status = Index(
 # ---------------------------------------------------------------------------
 
 class WeatherRecord(SQLModel, table=True):
-    """Weather forecast and history records from Open-Meteo."""
+    """Weather forecast and history records from Open-Meteo (hourly)."""
 
     __tablename__ = "weather"
+    __table_args__ = {"sqlite_with_rowid": False}
 
     time_from: datetime = Field(
         primary_key=True,
-        description="Start of weather window (UTC)",
-    )
-    time_to: datetime = Field(
-        description="End of weather window (UTC)",
+        description="Start of the hour (UTC)",
     )
     wind_speed: float = Field(
-        description="Wind speed at 100m",
-    )
-    source: str = Field(
-        default="weather",
-        max_length=32,
-        description="Data source tag",
+        description="Wind speed in km/h",
     )
 
+    @property
+    def time_to(self) -> datetime:
+        return self.time_from + timedelta(hours=1)
 
-weather_idx_time_to = Index("ix_weather_time_to", WeatherRecord.__table__.c.time_to)  # type: ignore[attr-defined]
 
-class B1610Record(SQLModel, table=True):
+class B1610Record(_HalfHourMixin, SQLModel, table=True):
+    """B1610 : production mesurée, en MWh sur le settlement period."""
+
     __tablename__ = "b1610"
+    __table_args__ = {"sqlite_with_rowid": False}
     bmu_id: str = Field(
         primary_key=True,
         max_length=32,
@@ -134,14 +130,8 @@ class B1610Record(SQLModel, table=True):
     )
     time_from: datetime = Field(
         primary_key=True,
-        description="Start of the half-hour window (UTC)",
-    )
-    time_to: datetime = Field(
-        description="End of the half-hour window (UTC)",
+        description="Start of the settlement period (UTC)",
     )
     quantity: float = Field(
         description="MWh",
-    )
-    settlement_period: int = Field(
-        description="Settlement period number (1–50)",
     )

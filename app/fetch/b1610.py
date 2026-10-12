@@ -1,11 +1,11 @@
 import asyncio
 import json
 import logging
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timezone
 import httpx
 
 from app.fetch.stream import fetch_stream, london_day_start
-from app.utils import BMU_IDS, BACKFILL_START_DEFAULT
+from app.utils import BMU_IDS, BACKFILL_START_DEFAULT, HALF_HOUR
 
 logger = logging.getLogger(__name__)
 
@@ -15,13 +15,11 @@ def _parse_b1610(data: list[dict]) -> list[dict]:
         bmu = rec.get("bmUnit", "")
         if bmu not in BMU_IDS:
             continue
-        time_to = datetime.fromisoformat(rec["halfHourEndTime"])
-        time_from = time_to - timedelta(minutes=30)
+        # halfHourEndTime est en UTC, sans fuseau
+        time_from = datetime.fromisoformat(rec["halfHourEndTime"]) - HALF_HOUR
         slots.append({
             "bmu_id":    bmu,
-            "time_from": time_from.isoformat(),
-            "time_to":   time_to.isoformat(),
-            "settlement_period": rec["settlementPeriod"],
+            "time_from": time_from,
             "quantity":  float(rec.get("quantity")),
         })
     return slots

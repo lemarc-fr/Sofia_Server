@@ -14,9 +14,7 @@ def upsert_weather(session: Session, data: WeatherCreate) -> WeatherRecord:
     existing = session.get(WeatherRecord, data.time_from)
 
     if existing:
-        existing.time_to = data.time_to
         existing.wind_speed = data.wind_speed
-        existing.source = data.source
         session.add(existing)
         session.commit()
         session.refresh(existing)
@@ -40,7 +38,7 @@ def upsert_weather_bulk(session: Session, records: list[WeatherCreate]) -> int:
     stmt = sqlite_insert(table)
     stmt = stmt.on_conflict_do_update(
         index_elements=[table.c.time_from],
-        set_={name: stmt.excluded[name] for name in ("time_to", "wind_speed", "source")},
+        set_={"wind_speed": stmt.excluded.wind_speed},
     )
     session.exec(stmt, params=[r.model_dump() for r in records])
     session.commit()

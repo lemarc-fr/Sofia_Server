@@ -25,4 +25,5 @@ def get_weather(
     time_from: datetime = Query(...),
     time_to: datetime = Query(...),
 ):
-    return crud.get_weather_records(session, time_from, time_to)
+    records = crud.get_weather_records(session, time_from, time_to)
+    return [WeatherResponse.model_validate(r) for r in records]

@@ -55,4 +55,5 @@ def get_pn(
 ):
     if bmu_id not in BMU_IDS:
         raise HTTPException(400, f"Unknown bmu_id: {bmu_id}")
-    return crud.get_pn_records(session, bmu_id, time_from, time_to)
+    records = crud.get_pn_records(session, bmu_id, time_from, time_to)
+    return [PnResponse.model_validate(r) for r in records]

@@ -3,7 +3,7 @@
 https://archive-api.open-meteo.com/v1/archive?latitude=52.52&longitude=13.41&start_date=2026-04-01&end_date=2026-06-04&hourly=wind_speed_100m
 https://api.open-meteo.com/v1/forecast?latitude=55.21&longitude=2.33&hourly=wind_speed_120m&past_days=7&forecast_days=3
 """
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 import httpx
 
@@ -29,11 +29,9 @@ def _parse_openmeteo_hourly(payload: dict) -> list[dict]:
         records.append(
             {
                 "time_from": start,
-                "time_to": start + timedelta(hours=1),
                 "wind_speed": (
-                    float(wind_120m[i]) if i < len(wind_120m) else None
+                    float(wind_120m[i]) if i < len(wind_120m) and wind_120m[i] is not None else None
                 ),
-                "source": "weather",
             }
         )
 

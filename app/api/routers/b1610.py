@@ -38,4 +38,5 @@ def get_b1610(
 ):
     if bmu_id not in BMU_IDS:
         raise HTTPException(400, f"Unknown bmu_id: {bmu_id}")
-    return crud.get_b1610_records(session, bmu_id, time_from, time_to)
+    records = crud.get_b1610_records(session, bmu_id, time_from, time_to)
+    return [B1610Response.model_validate(r) for r in records]

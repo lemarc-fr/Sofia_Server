@@ -17,7 +17,6 @@ def upsert_b1610(session: Session, data: B1610Create) -> B1610Record:
     existing = session.get(B1610Record, (data.bmu_id, data.time_from))
 
     if existing:
-        existing.time_to = data.time_to
         existing.quantity = data.quantity
         session.add(existing)
         session.commit()
@@ -42,7 +41,7 @@ def upsert_b1610_bulk(session: Session, records: list[B1610Create]) -> int:
     stmt = sqlite_insert(table)
     stmt = stmt.on_conflict_do_update(
         index_elements=[table.c.bmu_id, table.c.time_from],
-        set_={name: stmt.excluded[name] for name in ("time_to", "settlement_period", "quantity")},
+        set_={"quantity": stmt.excluded.quantity},
     )
     session.exec(stmt, params=[r.model_dump() for r in records])
     session.commit()
@@ -135,10 +134,7 @@ def get_latest_settlement_period_b1610(
     session: Session,
     bmu_id: Optional[str] = None,
 ) -> B1610LatestSettlementPeriod:
-    statement = select(B1610Record).order_by(
-        col(B1610Record.time_from).desc(),
-        col(B1610Record.settlement_period).desc(),
-    )
+    statement = select(B1610Record).order_by(col(B1610Record.time_from).desc())
     if bmu_id:
         statement = statement.where(B1610Record.bmu_id == bmu_id)
 

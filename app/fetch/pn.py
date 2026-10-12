@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 import httpx
 
 from app.fetch.stream import fetch_stream, london_day_start
-from app.utils import BMU_IDS, BACKFILL_START_DEFAULT, HALF_HOUR, as_utc, period_start, settlement_period
+from app.utils import BMU_IDS, BACKFILL_START_DEFAULT, as_utc, period_start
 
 logger = logging.getLogger(__name__)
 
@@ -53,10 +53,7 @@ def _parse_pn(data: list[dict], since: datetime) -> list[dict]:
         slots.append({
             "bmu_id":    bmu,
             "time_from": period,
-            "time_to":   period + HALF_HOUR,
-            "settlement_period": settlement_period(period),
             "level_mw":  energy / seconds if seconds > 0 else last_level,
-            "source":    "pn",
         })
     return slots
 

@@ -5,11 +5,16 @@ qui fait des fetches périodiques plutôt que de la haute concurrence.
 Si besoin d'async plus tard : remplacer par create_async_engine + aiosqlite.
 """
 
+import logging
+import sqlite3
 from typing import Generator
 
+from sqlalchemy.schema import CreateTable
 from sqlmodel import SQLModel, Session, create_engine
 
 from app.utils import DB_PATH
+
+logger = logging.getLogger(__name__)
 
 # check_same_thread=False est requis pour SQLite avec FastAPI
 # (plusieurs threads peuvent partager l'engine via le pool).
@@ -21,15 +26,95 @@ engine = create_engine(
     echo=False,          # passer à True pour debug SQL
 )
 
+# Version du schéma, enregistrée dans PRAGMA user_version.
+#   1 (ou 0) : séries avec time_to, settlement_period et source
+#   2        : séries réduites à time_from + valeur, tables WITHOUT ROWID
+SCHEMA_VERSION = 2
+
+_LEGACY_INDEXES = ("ix_pn_time_from", "ix_pn_bmu_time_range", "ix_weather_time_to")
+
+# Copie v1 -> v2. Pour pn, les segments de moins de 30 min sont ramenés à une
+# valeur par settlement period (moyenne pondérée par la durée), comme le fait
+# désormais le fetch. Les dates gardent le format texte de SQLAlchemy.
+_PN_DURATION = "(CAST(strftime('%s', time_to) AS INTEGER) - CAST(strftime('%s', time_from) AS INTEGER))"
+_COPY_TO_V2 = {
+    "pn": f"""
+        INSERT INTO pn (bmu_id, time_from, level_mw)
+        SELECT bmu_id,
+               strftime('%Y-%m-%d %H:%M:%S',
+                        CAST(strftime('%s', time_from) AS INTEGER) / 1800 * 1800,
+                        'unixepoch') || '.000000' AS period,
+               COALESCE(SUM(level_mw * {_PN_DURATION}) / NULLIF(SUM({_PN_DURATION}), 0),
+                        AVG(level_mw))
+        FROM pn_v1
+        GROUP BY bmu_id, period
+    """,
+    "b1610": "INSERT INTO b1610 (bmu_id, time_from, quantity) "
+             "SELECT bmu_id, time_from, quantity FROM b1610_v1",
+    "weather": "INSERT INTO weather (time_from, wind_speed) "
+               "SELECT time_from, wind_speed FROM weather_v1",
+}
+
+
+def _columns(con: sqlite3.Connection, table: str) -> set[str]:
+    return {row[1] for row in con.execute(f"PRAGMA table_info({table})")}
+
+
+def _migrate_to_v2(path: str) -> None:
+    """Passe pn, b1610 et weather au schéma v2 en copiant les données.
+
+    Tout se fait dans une seule transaction : en cas d'erreur, la base reste
+    en v1 et le serveur ne démarre pas.
+    """
+    from app.db.models import B1610Record, PnRecord, WeatherRecord
+
+    tables = {"pn": PnRecord, "b1610": B1610Record, "weather": WeatherRecord}
+    con = sqlite3.connect(path, isolation_level=None)
+    try:
+        if con.execute("PRAGMA user_version").fetchone()[0] >= SCHEMA_VERSION:
+            return
+        legacy = [name for name in tables if "time_to" in _columns(con, name)]
+        if not legacy:
+            return
+
+        before = {name: con.execute(f"SELECT COUNT(*) FROM {name}").fetchone()[0] for name in legacy}
+        con.execute("BEGIN IMMEDIATE")
+        try:
+            for name in legacy:
+                con.execute(f"ALTER TABLE {name} RENAME TO {name}_v1")
+            for index in _LEGACY_INDEXES:
+                con.execute(f"DROP INDEX IF EXISTS {index}")
+            for name in legacy:
+                con.execute(str(CreateTable(tables[name].__table__).compile(engine)))
+                con.execute(_COPY_TO_V2[name])
+                con.execute(f"DROP TABLE {name}_v1")
+            con.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+            con.execute("COMMIT")
+        except Exception:
+            con.execute("ROLLBACK")
+            raise
+        after = {name: con.execute(f"SELECT COUNT(*) FROM {name}").fetchone()[0] for name in legacy}
+        logger.info("[startup] Schéma v2 : lignes avant %s, après %s", before, after)
+        con.execute("VACUUM")
+    finally:
+        con.close()
+
+
 def init_db() -> None:
-    """Crée toutes les tables et index si non existants.
+    """Migre si besoin, puis crée toutes les tables et index manquants.
 
     Appeler au démarrage de l'application (lifespan FastAPI).
     """
     # L'import déclenche l'enregistrement des modèles dans la metadata SQLModel.
     import app.db.models  # noqa: F401
 
+    path = engine.url.database
+    if path and path != ":memory:":
+        _migrate_to_v2(path)
+
     SQLModel.metadata.create_all(engine)
+    with engine.begin() as conn:
+        conn.exec_driver_sql(f"PRAGMA user_version = {SCHEMA_VERSION}")
 
 
 def get_session() -> Generator[Session, None, None]:

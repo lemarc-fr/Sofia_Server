@@ -2,6 +2,10 @@
 
 Séparés des modèles SQLModel pour garder un contrôle fin sur ce qui
 est exposé (ex : raw_json exclu des réponses par défaut).
+
+Les réponses des séries gardent time_to, settlement_period et source, qui ne
+sont plus stockés mais déduits de time_from : les apps déjà installées lisent
+ces champs.
 """
 
 from datetime import datetime
@@ -18,10 +22,7 @@ from app.utils import BMU_IDS
 class PnBase(BaseModel):
     bmu_id: str
     time_from: datetime
-    time_to: datetime
-    settlement_period: int
     level_mw: float
-    source: str = "pn"
 
     @field_validator("bmu_id")
     @classmethod
@@ -36,8 +37,15 @@ class PnCreate(PnBase):
     pass
 
 
-class PnResponse(PnBase):
-    """Réponse API."""
+class PnResponse(BaseModel):
+    """Réponse API (champs dans l'ordre historique)."""
+    bmu_id: str
+    time_from: datetime
+    time_to: datetime
+    settlement_period: int
+    level_mw: float
+    source: str = "pn"
+
     model_config = {"from_attributes": True}
 
 
@@ -139,16 +147,20 @@ class RemitResponse(BaseModel):
 
 class WeatherBase(BaseModel):
     time_from: datetime
-    time_to: datetime
     wind_speed: float
-    source: str = "weather"
 
 
 class WeatherCreate(WeatherBase):
     pass
 
 
-class WeatherResponse(WeatherBase):
+class WeatherResponse(BaseModel):
+    """Réponse API (champs dans l'ordre historique)."""
+    time_from: datetime
+    time_to: datetime
+    wind_speed: float
+    source: str = "weather"
+
     model_config = {"from_attributes": True}
 
 class WeatherDateRange(BaseModel):
@@ -163,9 +175,7 @@ class WeatherLatestTimestamp(BaseModel):
 class B1610Base(BaseModel):
     bmu_id: str
     time_from: datetime
-    time_to: datetime
     quantity: float
-    settlement_period: int
 
     @field_validator("bmu_id")
     @classmethod
@@ -194,6 +204,12 @@ class B1610Create(B1610Base):
     """Payload entrant pour upsert."""
     pass
 
-class B1610Response(B1610Base):
-    """Réponse API."""
+class B1610Response(BaseModel):
+    """Réponse API (champs dans l'ordre historique)."""
+    bmu_id: str
+    time_from: datetime
+    time_to: datetime
+    quantity: float
+    settlement_period: int
+
     model_config = {"from_attributes": True}
