@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, time, timedelta, timezone
 import zoneinfo
 from typing import Literal
 
@@ -25,3 +25,29 @@ BmuId = Literal[
 
 _UK_TZ = zoneinfo.ZoneInfo("Europe/London")
 DB_PATH = "sofia.db"
+
+HALF_HOUR = timedelta(minutes=30)
+
+
+def as_utc(dt: datetime) -> datetime:
+    """Datetime aware en UTC ; un datetime naïf (base, API) est considéré comme UTC."""
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def period_start(dt: datetime) -> datetime:
+    """Début de la demi-heure contenant `dt` (les SP sont alignés sur :00 et :30 UTC)."""
+    return dt.replace(minute=dt.minute - dt.minute % 30, second=0, microsecond=0)
+
+
+def settlement_period(time_from: datetime) -> int:
+    """Numéro (1-50) du settlement period qui commence à `time_from`.
+
+    Les SP sont numérotés depuis minuit Europe/London : en heure d'été le SP 1
+    commence à 23:00 UTC la veille, et les jours de changement d'heure comptent
+    46 ou 50 SP.
+    """
+    utc = as_utc(time_from)
+    midnight = datetime.combine(utc.astimezone(_UK_TZ).date(), time(), _UK_TZ)
+    return (utc - midnight) // HALF_HOUR + 1

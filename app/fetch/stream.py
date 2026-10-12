@@ -5,20 +5,13 @@ Une requête stream couvre une plage de temps entière pour tous les BMU
 settlement period demande une requête par SP (50 par jour).
 """
 
-from datetime import datetime, time, timedelta, timezone
+from datetime import datetime, time, timedelta
 
 import httpx
 
-from app.utils import INSIGHTS_BASE, BMU_IDS, _UK_TZ
+from app.utils import INSIGHTS_BASE, BMU_IDS, _UK_TZ, as_utc
 
 STREAM_CHUNK = timedelta(days=30)
-
-
-def as_utc(dt: datetime) -> datetime:
-    """Datetime aware en UTC (les datetimes naïfs de la base sont en UTC)."""
-    if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=timezone.utc)
-    return dt.astimezone(timezone.utc)
 
 
 def iso_utc(dt: datetime) -> str:
