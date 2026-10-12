@@ -7,6 +7,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlmodel import Session, select, func, col
 
 from app.db.models import PnRecord
+from app.utils import utc_naive
 from app.db.schemas import (
     PnCreate,
     PnDateRange,
@@ -92,8 +93,8 @@ def get_pn_records(
     statement = (
         select(PnRecord)
         .where(PnRecord.bmu_id == bmu_id)
-        .where(PnRecord.time_from >= time_from)
-        .where(PnRecord.time_from < time_to)
+        .where(PnRecord.time_from >= utc_naive(time_from))
+        .where(PnRecord.time_from < utc_naive(time_to))
         .order_by(col(PnRecord.time_from))
     )
     return list(session.exec(statement).all())
@@ -141,8 +142,8 @@ def get_generation_series(
             func.sum(col(PnRecord.level_mw)).label("total_mw"),
         )
         .where(PnRecord.bmu_id.in_(bmu_ids))
-        .where(PnRecord.time_from >= time_from)
-        .where(PnRecord.time_from <= time_to)
+        .where(PnRecord.time_from >= utc_naive(time_from))
+        .where(PnRecord.time_from <= utc_naive(time_to))
         .group_by(PnRecord.time_from)
         .order_by(col(PnRecord.time_from))
     )
@@ -167,7 +168,7 @@ def _get_top_aggregated_generation(
         .where(PnRecord.bmu_id.in_(bmu_ids))
     )
     if since is not None:
-        statement = statement.where(PnRecord.time_from >= since)
+        statement = statement.where(PnRecord.time_from >= utc_naive(since))
 
     statement = (
         statement

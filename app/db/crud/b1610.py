@@ -5,6 +5,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlmodel import Session, select, func, col
 
 from app.db.models import B1610Record
+from app.utils import utc_naive
 from app.db.schemas import (
     B1610TopProductionPoint, B1610TopProductionWindows, B1610LatestSettlementPeriod, B1610Create
 )
@@ -57,8 +58,8 @@ def get_b1610_records(
     statement = (
         select(B1610Record)
         .where(B1610Record.bmu_id == bmu_id)
-        .where(B1610Record.time_from >= time_from)
-        .where(B1610Record.time_from < time_to)
+        .where(B1610Record.time_from >= utc_naive(time_from))
+        .where(B1610Record.time_from < utc_naive(time_to))
         .order_by(col(B1610Record.time_from))
     )
     return list(session.exec(statement).all())
@@ -88,7 +89,7 @@ def _get_top_aggregated_generation(
         .where(B1610Record.bmu_id.in_(bmu_ids))
     )
     if since is not None:
-        statement = statement.where(B1610Record.time_from >= since)
+        statement = statement.where(B1610Record.time_from >= utc_naive(since))
 
     statement = (
         statement
@@ -159,8 +160,8 @@ def get_generation_series_b1610(
             func.sum(col(B1610Record.quantity)).label("quantity"),
         )
         .where(B1610Record.bmu_id.in_(bmu_ids))
-        .where(B1610Record.time_from >= time_from)
-        .where(B1610Record.time_from <= time_to)
+        .where(B1610Record.time_from >= utc_naive(time_from))
+        .where(B1610Record.time_from <= utc_naive(time_to))
         .group_by(B1610Record.time_from)
         .order_by(col(B1610Record.time_from))
     )

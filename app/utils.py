@@ -36,6 +36,15 @@ def as_utc(dt: datetime) -> datetime:
     return dt.astimezone(timezone.utc)
 
 
+def utc_naive(dt: datetime) -> datetime:
+    """Datetime naïf en UTC, comme les dates stockées en base.
+
+    SQLite compare les dates comme du texte et ignore le fuseau : une borne
+    « 02:00+02:00 » serait lue comme 02:00 UTC si on ne la convertissait pas.
+    """
+    return as_utc(dt).replace(tzinfo=None)
+
+
 def period_start(dt: datetime) -> datetime:
     """Début de la demi-heure contenant `dt` (les SP sont alignés sur :00 et :30 UTC)."""
     return dt.replace(minute=dt.minute - dt.minute % 30, second=0, microsecond=0)

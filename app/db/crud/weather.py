@@ -7,6 +7,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlmodel import Session, select, func, col
 
 from app.db.models import WeatherRecord
+from app.utils import utc_naive
 from app.db.schemas import WeatherCreate, WeatherDateRange, WeatherLatestTimestamp
 
 
@@ -63,8 +64,8 @@ def get_weather_records(
 ) -> list[WeatherRecord]:
     statement = (
         select(WeatherRecord)
-        .where(WeatherRecord.time_from >= time_from)
-        .where(WeatherRecord.time_from < time_to)
+        .where(WeatherRecord.time_from >= utc_naive(time_from))
+        .where(WeatherRecord.time_from < utc_naive(time_to))
         .order_by(col(WeatherRecord.time_from))
     )
     return list(session.exec(statement).all())
@@ -85,8 +86,8 @@ def get_wind_series(
             WeatherRecord.time_from,
             WeatherRecord.wind_speed,
         )
-        .where(WeatherRecord.time_from >= time_from)
-        .where(WeatherRecord.time_from <= time_to)
+        .where(WeatherRecord.time_from >= utc_naive(time_from))
+        .where(WeatherRecord.time_from <= utc_naive(time_to))
         .order_by(col(WeatherRecord.time_from))
     )
     rows = session.exec(statement).all()

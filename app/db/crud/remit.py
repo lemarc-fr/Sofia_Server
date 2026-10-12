@@ -6,6 +6,7 @@ from typing import Optional
 from sqlmodel import Session, select, col
 
 from app.db.models import RemitRecord
+from app.utils import utc_naive
 from app.db.schemas import RemitCreate
 
 
@@ -66,7 +67,7 @@ def get_active_remits(
         .where(RemitRecord.event_status == "Active")
         .where(
             (RemitRecord.event_end_time == None)  # noqa: E711
-            | (col(RemitRecord.event_end_time) > reference_time)
+            | (col(RemitRecord.event_end_time) > utc_naive(reference_time))
         )
         .order_by(col(RemitRecord.event_start_time))
     )
