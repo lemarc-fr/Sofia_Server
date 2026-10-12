@@ -10,7 +10,7 @@ from datetime import datetime, timedelta
 from typing import Optional
 from sqlmodel import Field, SQLModel
 
-from app.utils import HALF_HOUR, settlement_period as _settlement_period
+from app.utils import HALF_HOUR, SOFIA_TOTAL_ID, settlement_period as _settlement_period
 
 
 class _HalfHourMixin:
@@ -135,3 +135,41 @@ class B1610Record(_HalfHourMixin, SQLModel, table=True):
     quantity: float = Field(
         description="MWh",
     )
+
+
+# ---------------------------------------------------------------------------
+# Sommes des 4 unités Sofia
+# ---------------------------------------------------------------------------
+# Recalculées à chaque écriture dans pn / b1610 (crud.refresh_*_totals) pour les
+# périodes touchées : les apps lisent une série au lieu d'en additionner quatre.
+
+class _TotalMixin(_HalfHourMixin):
+    @property
+    def bmu_id(self) -> str:
+        return SOFIA_TOTAL_ID
+
+
+class PnTotalRecord(_TotalMixin, SQLModel, table=True):
+    """Somme des PN des unités Sofia par settlement period."""
+
+    __tablename__ = "pn_total"
+    __table_args__ = {"sqlite_with_rowid": False}
+    time_from: datetime = Field(
+        primary_key=True,
+        description="Start of the settlement period (UTC)",
+    )
+    level_mw: float = Field(description="Sum of the units' PN, MW")
+    units: int = Field(description="Number of units in the sum")
+
+
+class B1610TotalRecord(_TotalMixin, SQLModel, table=True):
+    """Somme des B1610 des unités Sofia par settlement period."""
+
+    __tablename__ = "b1610_total"
+    __table_args__ = {"sqlite_with_rowid": False}
+    time_from: datetime = Field(
+        primary_key=True,
+        description="Start of the settlement period (UTC)",
+    )
+    quantity: float = Field(description="Sum of the units' B1610, MWh")
+    units: int = Field(description="Number of units in the sum")

@@ -12,10 +12,8 @@ from typing import Optional
 
 from sqlmodel import Session, select
 
-from app.db.models import B1610Record, PnRecord, RemitRecord, WeatherRecord
-from app.utils import BMU_IDS, HALF_HOUR, _UK_TZ, as_utc
-
-SOFIA_BMUS = [b for b in BMU_IDS if b.startswith("T_SOFOW-")]
+from app.db.models import B1610Record, B1610TotalRecord, PnRecord, PnTotalRecord, RemitRecord, WeatherRecord
+from app.utils import BMU_IDS, HALF_HOUR, SOFIA_BMUS, _UK_TZ, as_utc
 HOUR = timedelta(hours=1)
 
 # Capacité normale de chaque unité d'après les avis REMIT (12/10/2026) ;
@@ -119,6 +117,10 @@ def _load(session: Session):
         series[("b1610", bmu)][datetime.fromisoformat(at)] = value * 2  # MWh par demi-heure -> MW moyens
     for at, value in rows(f"SELECT time_from, wind_speed FROM {WeatherRecord.__tablename__}"):
         series[("weather", None)][datetime.fromisoformat(at)] = value
+    for at, value, units in rows(f"SELECT time_from, level_mw, units FROM {PnTotalRecord.__tablename__}"):
+        series[("pn_total", None)][datetime.fromisoformat(at)] = (value, units)
+    for at, value, units in rows(f"SELECT time_from, quantity, units FROM {B1610TotalRecord.__tablename__}"):
+        series[("b1610_total", None)][datetime.fromisoformat(at)] = (value * 2, units)
     return series
 
 
@@ -202,6 +204,21 @@ def build_report(session: Session, now: Optional[datetime] = None) -> dict:
             anomalies.append(Episode(dataset, None, "partial_sum", "Sofia total misses some units",
                                      run.start, run.last + HALF_HOUR, run.periods,
                                      "missing " + ", ".join(missing_units)))
+
+        # La table des sommes doit suivre exactement les unités
+        totals = data.get((f"{dataset}_total", None), {})
+        wrong = []
+        for t, units in sorted(present.items()):
+            expected = sum(data[(dataset, bmu)][t] for bmu in units)
+            stored = totals.get(t)
+            if stored is None or stored[1] != len(units) or abs(stored[0] - expected) > 1e-6:
+                wrong.append((t, (expected, stored[0] if stored else None)))
+        for run in _episodes(wrong, HALF_HOUR):
+            expected, stored = run.values[0]
+            anomalies.append(Episode(f"{dataset}_total", None, "total_mismatch",
+                                     "stored Sofia total differs from the sum of the units",
+                                     run.start, run.last + HALF_HOUR, run.periods,
+                                     f"first: sum {expected:.1f} MW, stored {stored if stored is None else round(stored, 1)}"))
 
     # ── Vent ────────────────────────────────────────────────────────────────
     wind = data.get(("weather", None), {})

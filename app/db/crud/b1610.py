@@ -4,7 +4,8 @@ from typing import Optional
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlmodel import Session, select, func, col
 
-from app.db.models import B1610Record
+from app.db.crud.totals import get_totals, refresh_totals
+from app.db.models import B1610Record, B1610TotalRecord
 from app.utils import utc_naive
 from app.db.schemas import (
     B1610TopProductionPoint, B1610TopProductionWindows, B1610LatestSettlementPeriod, B1610Create
@@ -20,12 +21,12 @@ def upsert_b1610(session: Session, data: B1610Create) -> B1610Record:
     if existing:
         existing.quantity = data.quantity
         session.add(existing)
-        session.commit()
-        session.refresh(existing)
-        return existing
-
-    record = B1610Record(**data.model_dump())
-    session.add(record)
+        record = existing
+    else:
+        record = B1610Record(**data.model_dump())
+        session.add(record)
+    session.flush()
+    refresh_totals(session, B1610Record, B1610TotalRecord, "quantity", data.time_from, data.time_from)
     session.commit()
     session.refresh(record)
     return record
@@ -45,6 +46,8 @@ def upsert_b1610_bulk(session: Session, records: list[B1610Create]) -> int:
         set_={"quantity": stmt.excluded.quantity},
     )
     session.exec(stmt, params=[r.model_dump() for r in records])
+    times = [r.time_from for r in records]
+    refresh_totals(session, B1610Record, B1610TotalRecord, "quantity", min(times), max(times))
     session.commit()
     return len(records)
 
@@ -170,3 +173,12 @@ def get_generation_series_b1610(
         {"time_from": ts, "quantity": float(quantity or 0.0)}
         for ts, quantity in rows
     ]
+
+
+def get_b1610_totals(
+    session: Session,
+    time_from: datetime,
+    time_to: datetime,
+) -> list[B1610TotalRecord]:
+    """Somme des unités Sofia par settlement period (périodes complètes seulement)."""
+    return get_totals(session, B1610TotalRecord, time_from, time_to)

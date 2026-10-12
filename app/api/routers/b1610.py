@@ -10,10 +10,9 @@ from app.db.schemas import (
     B1610LatestSettlementPeriod,
     B1610TopProductionWindows,
 )
-from app.utils import BMU_IDS
+from app.utils import BMU_IDS, SOFIA_BMUS
 
 router = APIRouter(prefix="/b1610", tags=["B1610"])
-SOFIA_BMUS = [b for b in BMU_IDS if b.startswith("T_SOFOW-")]
 
 @router.get("/latest-settlement-period", response_model=B1610LatestSettlementPeriod)
 def b1610_latest_settlement(
@@ -27,6 +26,20 @@ def b1610_latest_settlement(
 @router.get("/top-production", response_model=B1610TopProductionWindows)
 def top_production_windows(session: SessionDep):
     return crud.get_top_production_windows_b1610(session, SOFIA_BMUS)
+
+
+@router.get("/total", response_model=list[B1610Response])
+def get_b1610_total(
+    session: SessionDep,
+    time_from: datetime = Query(...),
+    time_to: datetime = Query(...),
+):
+    """Somme des 4 unités Sofia (bmu_id SOFIA_TOTAL), en MWh, une ligne par settlement period.
+
+    Seules les périodes où les 4 unités ont une valeur sont renvoyées.
+    """
+    records = crud.get_b1610_totals(session, time_from, time_to)
+    return [B1610Response.model_validate(r) for r in records]
 
 
 @router.get("/{bmu_id}", response_model=list[B1610Response])

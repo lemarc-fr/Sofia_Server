@@ -15,6 +15,10 @@ BMU_IDS: list[str] = [
     "T_HEYM11",
 ]
 
+# Les quatre unités du parc ; leur somme est stockée dans pn_total / b1610_total.
+SOFIA_BMUS: list[str] = [b for b in BMU_IDS if b.startswith("T_SOFOW-")]
+SOFIA_TOTAL_ID = "SOFIA_TOTAL"
+
 BmuId = Literal[
     "T_SOFOW-11",
     "T_SOFOW-12",

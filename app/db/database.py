@@ -29,7 +29,8 @@ engine = create_engine(
 # Version du schéma, enregistrée dans PRAGMA user_version.
 #   1 (ou 0) : séries avec time_to, settlement_period et source
 #   2        : séries réduites à time_from + valeur, tables WITHOUT ROWID
-SCHEMA_VERSION = 2
+#   3        : + pn_total et b1610_total (somme des unités Sofia)
+SCHEMA_VERSION = 3
 
 _LEGACY_INDEXES = ("ix_pn_time_from", "ix_pn_bmu_time_range", "ix_weather_time_to")
 
@@ -71,7 +72,7 @@ def _migrate_to_v2(path: str) -> None:
     tables = {"pn": PnRecord, "b1610": B1610Record, "weather": WeatherRecord}
     con = sqlite3.connect(path, isolation_level=None)
     try:
-        if con.execute("PRAGMA user_version").fetchone()[0] >= SCHEMA_VERSION:
+        if con.execute("PRAGMA user_version").fetchone()[0] >= 2:
             return
         legacy = [name for name in tables if "time_to" in _columns(con, name)]
         if not legacy:
@@ -88,7 +89,7 @@ def _migrate_to_v2(path: str) -> None:
                 con.execute(str(CreateTable(tables[name].__table__).compile(engine)))
                 con.execute(_COPY_TO_V2[name])
                 con.execute(f"DROP TABLE {name}_v1")
-            con.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+            con.execute("PRAGMA user_version = 2")
             con.execute("COMMIT")
         except Exception:
             con.execute("ROLLBACK")
@@ -108,13 +109,23 @@ def init_db() -> None:
     # L'import déclenche l'enregistrement des modèles dans la metadata SQLModel.
     import app.db.models  # noqa: F401
 
+    from app.db.crud.totals import refresh_totals
+    from app.db.models import B1610Record, B1610TotalRecord, PnRecord, PnTotalRecord
+
     path = engine.url.database
     if path and path != ":memory:":
         _migrate_to_v2(path)
 
     SQLModel.metadata.create_all(engine)
-    with engine.begin() as conn:
+    with Session(engine) as session:
+        conn = session.connection()
+        if conn.exec_driver_sql("PRAGMA user_version").scalar() < 3:
+            # v3 : remplit les sommes à partir des unités déjà en base
+            refresh_totals(session, PnRecord, PnTotalRecord, "level_mw")
+            refresh_totals(session, B1610Record, B1610TotalRecord, "quantity")
+            logger.info("[startup] Schéma v3 : sommes Sofia calculées")
         conn.exec_driver_sql(f"PRAGMA user_version = {SCHEMA_VERSION}")
+        session.commit()
 
 
 def get_session() -> Generator[Session, None, None]:

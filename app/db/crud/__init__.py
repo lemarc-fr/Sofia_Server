@@ -7,6 +7,7 @@ from app.db.crud.pn import (
     get_latest_pn_time,
     get_generation_series,
     get_top_production_windows,
+    get_pn_totals,
 )
 from app.db.crud.remit import (
     insert_remit,
@@ -33,7 +34,9 @@ from app.db.crud.b1610 import (
     get_latest_b1610_time,
     get_top_production_windows as get_top_production_windows_b1610,
     get_generation_series_b1610,
+    get_b1610_totals,
 )
+from app.db.crud.totals import refresh_totals
 
 __all__ = [
     "upsert_pn",
@@ -44,6 +47,7 @@ __all__ = [
     "get_latest_pn_time",
     "get_generation_series",
     "get_top_production_windows",
+    "get_pn_totals",
     "insert_remit",
     "insert_remit_bulk",
     "get_active_remits",
@@ -63,4 +67,6 @@ __all__ = [
     "get_latest_b1610_time",
     "get_top_production_windows_b1610",
     "get_generation_series_b1610",
+    "get_b1610_totals",
+    "refresh_totals",
 ]

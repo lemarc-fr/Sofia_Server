@@ -13,11 +13,9 @@ from fastapi.responses import HTMLResponse
 
 from app.api.deps import SessionDep
 from app.db import crud
-from app.utils import BACKFILL_START_DEFAULT
+from app.utils import BACKFILL_START_DEFAULT, SOFIA_BMUS
 
 router = APIRouter(prefix="/visual", tags=["Visualisation"])
-
-SOFIA_BMUS = ["T_SOFOW-11", "T_SOFOW-12", "T_SOFOW-21", "T_SOFOW-22"]
 
 
 def _as_utc(value: datetime) -> datetime:

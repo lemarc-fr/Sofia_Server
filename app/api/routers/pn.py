@@ -12,10 +12,9 @@ from app.db.schemas import (
     PnTopProductionWindows,
 )
 from app.scheduler import fetch_next_pn
-from app.utils import BMU_IDS
+from app.utils import BMU_IDS, SOFIA_BMUS
 
 router = APIRouter(prefix="/pn", tags=["PN"])
-SOFIA_BMUS = [b for b in BMU_IDS if b.startswith("T_SOFOW-")]
 
 
 @router.get("/date-range", response_model=PnDateRange)
@@ -44,6 +43,20 @@ async def force_refresh_pn():
 @router.get("/top-production", response_model=PnTopProductionWindows)
 def top_production_windows(session: SessionDep):
     return crud.get_top_production_windows(session, SOFIA_BMUS)
+
+
+@router.get("/total", response_model=list[PnResponse])
+def get_pn_total(
+    session: SessionDep,
+    time_from: datetime = Query(...),
+    time_to: datetime = Query(...),
+):
+    """Somme des 4 unités Sofia (bmu_id SOFIA_TOTAL), une ligne par settlement period.
+
+    Seules les périodes où les 4 unités ont un PN sont renvoyées.
+    """
+    records = crud.get_pn_totals(session, time_from, time_to)
+    return [PnResponse.model_validate(r) for r in records]
 
 
 @router.get("/{bmu_id}", response_model=list[PnResponse])

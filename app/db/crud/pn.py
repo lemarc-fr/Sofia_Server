@@ -6,7 +6,8 @@ from typing import Optional
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlmodel import Session, select, func, col
 
-from app.db.models import PnRecord
+from app.db.crud.totals import get_totals, refresh_totals
+from app.db.models import PnRecord, PnTotalRecord
 from app.utils import utc_naive
 from app.db.schemas import (
     PnCreate,
@@ -31,12 +32,12 @@ def upsert_pn(session: Session, data: PnCreate) -> PnRecord:
     if existing:
         existing.level_mw = data.level_mw
         session.add(existing)
-        session.commit()
-        session.refresh(existing)
-        return existing
-
-    record = PnRecord(**data.model_dump())
-    session.add(record)
+        record = existing
+    else:
+        record = PnRecord(**data.model_dump())
+        session.add(record)
+    session.flush()
+    refresh_totals(session, PnRecord, PnTotalRecord, "level_mw", data.time_from, data.time_from)
     session.commit()
     session.refresh(record)
     return record
@@ -56,6 +57,8 @@ def upsert_pn_bulk(session: Session, records: list[PnCreate]) -> int:
         set_={"level_mw": stmt.excluded.level_mw},
     )
     session.exec(stmt, params=[r.model_dump() for r in records])
+    times = [r.time_from for r in records]
+    refresh_totals(session, PnRecord, PnTotalRecord, "level_mw", min(times), max(times))
     session.commit()
     return len(records)
 
@@ -209,3 +212,12 @@ def get_top_production_windows(
         last_30_days=_get_top_aggregated_generation(session, bmu_ids, since=last_30_days_since),
         last_90_days=_get_top_aggregated_generation(session, bmu_ids, since=last_90_days_since),
     )
+
+
+def get_pn_totals(
+    session: Session,
+    time_from: datetime,
+    time_to: datetime,
+) -> list[PnTotalRecord]:
+    """Somme des unités Sofia par settlement period (périodes complètes seulement)."""
+    return get_totals(session, PnTotalRecord, time_from, time_to)
