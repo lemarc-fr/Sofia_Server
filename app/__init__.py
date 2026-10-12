@@ -9,6 +9,7 @@ from app.api.routers.remit import router as remit_router
 from app.api.routers.visual import router as visual_router
 from app.api.routers.weather import router as weather_router
 from app.api.routers.b1610 import router as b1610_router
+from app.api.routers.quality import router as quality_router
 from app.db.database import init_db
 from app.scheduler import create_scheduler, run_backfill
 
@@ -43,5 +44,6 @@ def create_app() -> FastAPI:
     app.include_router(weather_router)
     app.include_router(visual_router)
     app.include_router(b1610_router)
+    app.include_router(quality_router)
 
     return app

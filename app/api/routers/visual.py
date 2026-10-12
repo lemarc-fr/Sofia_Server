@@ -375,3 +375,128 @@ def visualise_b1610_generation(
     </html>
     """
     return HTMLResponse(content=html_content)
+
+def _completeness_heatmap_base64(daily: dict) -> str:
+    import numpy as np
+    from matplotlib.colors import ListedColormap
+
+    days = daily["days"]
+    rows = daily["rows"]
+    matrix = np.array(
+        [[np.nan if v is None else v for v in row["completeness"]] for row in rows],
+        dtype=float,
+    )
+    labels = [f"{row['dataset']} {row['bmu_id'] or ''}".strip() for row in rows]
+
+    cmap = ListedColormap(plt.get_cmap("RdYlGn")(np.linspace(0, 1, 256)))
+    cmap.set_bad("#d9d9d9")
+
+    fig, ax = plt.subplots(figsize=(14, 0.35 * len(rows) + 1.6))
+    image = ax.imshow(matrix, aspect="auto", cmap=cmap, vmin=0, vmax=1, interpolation="nearest")
+    ax.set_yticks(range(len(labels)), labels)
+    step = max(1, len(days) // 20)
+    ax.set_xticks(range(0, len(days), step), [days[i].strftime("%d/%m") for i in range(0, len(days), step)])
+    ax.set_xlabel("Settlement day (Europe/London) - grey: before the first or after the latest data point")
+    fig.colorbar(image, ax=ax, fraction=0.02, pad=0.01, label="share of periods present")
+    fig.tight_layout()
+
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png")
+    plt.close(fig)
+    buf.seek(0)
+    return base64.b64encode(buf.read()).decode("utf-8")
+
+
+def _fmt(value) -> str:
+    if value is None:
+        return "-"
+    if isinstance(value, datetime):
+        return value.strftime("%Y-%m-%d %H:%M")
+    return html.escape(str(value))
+
+
+def _table(headers: list[str], rows: list[list], empty: str) -> str:
+    if not rows:
+        return f"<p class='ok'>{html.escape(empty)}</p>"
+    head = "".join(f"<th>{html.escape(h)}</th>" for h in headers)
+    body = "".join("<tr>" + "".join(f"<td>{cell}</td>" for cell in row) + "</tr>" for row in rows)
+    return f"<table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>"
+
+
+@router.get(
+    "/quality",
+    response_class=HTMLResponse,
+    summary="Data quality: coverage, gaps, delays and anomalies",
+)
+def visualise_quality(session: SessionDep):
+    from app.quality import build_report
+
+    report = build_report(session)
+    limits = report["thresholds"]
+
+    series_rows = []
+    for s in report["series"]:
+        state = "<span class='ok'>OK</span>" if s["lag_ok"] and not s["missing"] else "<span class='ko'>check</span>"
+        series_rows.append([
+            _fmt(s["dataset"]), _fmt(s["bmu_id"]), _fmt(s["first"]), _fmt(s["last"]),
+            _fmt(s["rows"]), _fmt(s["expected"]),
+            f"<span class='{'ko' if s['missing'] else 'ok'}'>{s['missing']}</span>",
+            f"<span class='{'ok' if s['lag_ok'] else 'ko'}'>{_fmt(s['lag_hours'])} h</span>"
+            f" <small>(max {s['lag_limit_hours']:g} h)</small>",
+            state,
+        ])
+
+    gap_rows = [
+        [_fmt(g["dataset"]), _fmt(g["bmu_id"]), _fmt(g["start"]), _fmt(g["end"]), _fmt(g["periods"])]
+        for g in report["gaps"]
+    ]
+    anomaly_rows = [
+        [_fmt(a["dataset"]), _fmt(a["bmu_id"]), _fmt(a["label"]), _fmt(a["start"]), _fmt(a["end"]),
+         _fmt(a["periods"] or ""), _fmt(a["detail"])]
+        for a in report["anomalies"]
+    ]
+    heatmap = _completeness_heatmap_base64(report["daily"])
+    generated_at = _fmt(report["generated_at"])
+
+    html_content = f"""
+    <html>
+      <head>
+        <title>Sofia Data Quality</title>
+        <style>
+          body {{ font-family: sans-serif; margin: 24px; color: #222; }}
+          table {{ border-collapse: collapse; margin-bottom: 8px; font-size: 13px; }}
+          th, td {{ border: 1px solid #ccc; padding: 3px 8px; text-align: left; }}
+          th {{ background: #f0f0f0; }}
+          .ok {{ color: #2e7d32; }}
+          .ko {{ color: #c62828; font-weight: bold; }}
+          small {{ color: #777; }}
+          img {{ max-width: 100%; }}
+        </style>
+      </head>
+      <body>
+        <h1>Sofia data quality</h1>
+        <p>Generated at {generated_at} UTC. All times are UTC; a period ends where the next one starts.
+           B1610 is published about 6-7 days late, PN about 1 hour ahead, weather includes a 3-day forecast.
+           JSON version: <a href="/quality">/quality</a>.</p>
+
+        <h2>Coverage</h2>
+        {_table(["Dataset", "BMU", "First", "Latest", "Rows", "Expected", "Missing", "Delay", "State"],
+                series_rows, "No data.")}
+
+        <h2>Completeness per day</h2>
+        <img alt="Completeness per settlement day" src="data:image/png;base64,{heatmap}" />
+
+        <h2>Gaps ({len(gap_rows)})</h2>
+        {_table(["Dataset", "BMU", "From", "To", "Missing periods"], gap_rows, "No gap.")}
+
+        <h2>Anomalies ({len(anomaly_rows)})</h2>
+        <p><small>Thresholds: above {limits["capacity_tolerance"] * 100:.0f} % of the unit capacity
+           (REMIT normal capacity), B1610 import below {limits["import_limit_mw"]:.0f} MW,
+           PN and B1610 more than {limits["pn_b1610_gap_mw"]:.0f} MW apart (B1610 converted to MW),
+           REMIT notices still Active after their end or with normal != available + unavailable.
+           Consecutive periods with the same problem are grouped.</small></p>
+        {_table(["Dataset", "BMU", "Problem", "From", "To", "Periods", "Detail"], anomaly_rows, "No anomaly.")}
+      </body>
+    </html>
+    """
+    return HTMLResponse(content=html_content)
