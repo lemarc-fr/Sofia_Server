@@ -54,7 +54,7 @@ def _plot_base64(
     else:
         plt.title(title)
 
-    plt.xlabel("Time")
+    plt.xlabel("Time (UTC)")
     plt.ylabel("MW")
     plt.grid(True)
     plt.legend()
@@ -99,7 +99,7 @@ def _plot_overlay_base64(
     ax1.plot(g_times, g_values, label="Generation (MW)", color="tab:blue")
     ax2.plot(w_times, w_values, label="Wind speed 120m (km/h)", color="tab:orange")
 
-    ax1.set_xlabel("Time")
+    ax1.set_xlabel("Time (UTC)")
     ax1.set_ylabel("Generation (MW)")
     ax2.set_ylabel("Wind speed (km/h)")
 
@@ -199,7 +199,7 @@ def visualise_pn_generation(
       <head><title>Sofia PN Generation Report</title></head>
       <body>
         <h1>Sofia Wind Farm Generation (PN)</h1>
-        <p>Report generated at: {generated_at} UTC</p>
+        <p>Report generated at: {generated_at} UTC (all times UTC)</p>
         <p>BMUs: {", ".join(SOFIA_BMUS)}</p>
         <p>Period: {period_from} to {period_to}</p>
 
@@ -286,7 +286,7 @@ def visualise_generation_and_weather(
       <head><title>Sofia Wind and Production Report</title></head>
       <body>
         <h1>Sofia Wind Speed and Production</h1>
-        <p>Report generated at: {generated_at} UTC</p>
+        <p>Report generated at: {generated_at} UTC (all times UTC)</p>
         <p>BMUs: {", ".join(SOFIA_BMUS)}</p>
         <p>Period: {period_from} to {period_to}</p>
 
@@ -343,11 +343,13 @@ def visualise_b1610_generation(
     )
     if not generation:
         raise HTTPException(404, "No Sofia generation data found for requested period")
+    # B1610 = MWh par demi-heure : x2 pour des MW moyens, comparables au PN
+    generation = [{"time_from": row["time_from"], "total_mw": row["quantity"] * 2} for row in generation]
 
     full_img = _plot_base64(generation, "Sofia Wind Farm Generation (B1610)", end_time=to_utc)
     zoom_img = _plot_base64(
         generation,
-        "Sofia Wind Farm Generation (Zoom)",
+        "Sofia Wind Farm Generation (B1610, zoom)",
         end_time=to_utc,
         zoom_hours=zoom_hours,
     )
@@ -359,10 +361,10 @@ def visualise_b1610_generation(
 
     html_content = f"""
     <html>
-      <head><title>Sofia PN Generation Report</title></head>
+      <head><title>Sofia B1610 Generation Report</title></head>
       <body>
-        <h1>Sofia Wind Farm Generation (PN)</h1>
-        <p>Report generated at: {generated_at} UTC</p>
+        <h1>Sofia Wind Farm Generation (B1610, MW = MWh per half-hour x 2)</h1>
+        <p>Report generated at: {generated_at} UTC (all times UTC)</p>
         <p>BMUs: {", ".join(SOFIA_BMUS)}</p>
         <p>Period: {period_from} to {period_to}</p>
 
