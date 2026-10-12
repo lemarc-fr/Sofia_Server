@@ -4,9 +4,9 @@ import logging
 from datetime import datetime, timezone, timedelta
 import httpx
 
-from app.utils import INSIGHTS_BASE, BMU_IDS, BACKFILL_START_DEFAULT, _UK_TZ
+from app.fetch.stream import fetch_stream, london_day_start
+from app.utils import BMU_IDS, BACKFILL_START_DEFAULT
 
-_REQUEST_DELAY = 0.5
 logger = logging.getLogger(__name__)
 
 def _parse_b1610(data: list[dict]) -> list[dict]:
@@ -28,71 +28,22 @@ def _parse_b1610(data: list[dict]) -> list[dict]:
 
 # ── Fetchers ──────────────────────────────────────────────────────────────────
 
-async def fetch_period_b1610(
+async def fetch_b1610(
         client: httpx.AsyncClient,
-        date: datetime,
-        period: int,
+        time_from: datetime,
+        time_to: datetime,
 ) -> list[dict]:
-    params={
-            "settlementDate":   date.astimezone(_UK_TZ).strftime("%Y-%m-%d"),
-            "settlementPeriod": period,
-            "bmUnit":           BMU_IDS,
-            "format":           "json",
-        }
-    resp = await client.get(
-        f"{INSIGHTS_BASE}/datasets/B1610",
-        params=params,
-        timeout=20.0,
-    )
-    resp.raise_for_status()
-    payload = resp.json()
-    data = payload.get("data", [])
-    print(f"{params} -> {len(data)} ({resp.status_code})")
+    """B1610 de tous les BMU entre time_from et time_to (UTC), via /stream."""
+    data = await fetch_stream(client, "B1610", time_from, time_to)
+    logger.info("[b1610] %s -> %s : %d lignes", time_from, time_to, len(data))
     return _parse_b1610(data)
-
-async def fetch_day_b1610(
-        client: httpx.AsyncClient,
-        date: datetime,
-        periodFrom:int = 1
-) -> list[dict]:
-    max_period = 50 
-    slots: list[dict] = []
-    for period in range(periodFrom, max_period + 1):
-        try:
-            slots.extend(await fetch_period_b1610(client, date, period))
-        except httpx.HTTPStatusError as exc:
-            if exc.response.status_code == 404:
-                break
-            raise
-        await asyncio.sleep(_REQUEST_DELAY)
-    return slots
-
-async def fetch_large_b1610(
-        client: httpx.AsyncClient,
-        dateFrom: datetime,
-        dateTo: datetime,
-    ):
-    params = {
-        "from": dateFrom.astimezone(_UK_TZ).strftime("%Y-%m-%d"),
-        "to": dateTo.astimezone(_UK_TZ).strftime("%Y-%m-%d"),
-        "bmUnit": BMU_IDS,
-    }
-    resp = await client.get(
-        f"{INSIGHTS_BASE}/datasets/B1610/stream",
-        params=params,
-        timeout=20.0,
-    )
-    return _parse_b1610(resp.json())
 
 async def fetch_b1610_backfill(
         client: httpx.AsyncClient,
         dateTo: datetime,
         dateFrom: datetime = BACKFILL_START_DEFAULT,
 ) -> list[dict]:
-    slots: list[dict] = []
-    slots.extend(await fetch_day_b1610(client, dateFrom, 3))
-    slots.extend(await fetch_large_b1610(client, dateFrom, dateTo))
-    slots.extend(await fetch_day_b1610(client, dateTo))
+    slots = await fetch_b1610(client, london_day_start(dateFrom), dateTo)
     slots.sort(key=lambda x: x["bmu_id"])
     slots.sort(key=lambda x: x["time_from"])
     return slots

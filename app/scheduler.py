@@ -2,6 +2,7 @@
 
 import logging
 from datetime import datetime, timezone, timedelta
+from typing import Optional
 
 import httpx
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
@@ -12,12 +13,22 @@ from app.db.database import engine
 from app.db import crud
 from app.db.schemas import PnCreate, RemitCreate, PnLatestSettlementPeriod, WeatherCreate, B1610Create, \
     B1610LatestSettlementPeriod
-from app.fetch import fetch_pn_backfill, fetch_active_remit, fetch_weather_backfill
-from app.fetch.b1610 import fetch_day_b1610, fetch_b1610_backfill
-from app.fetch.pn import fetch_day_pn
+from app.fetch import (
+    fetch_pn, fetch_pn_backfill, fetch_b1610, fetch_b1610_backfill,
+    fetch_active_remit, fetch_weather_backfill,
+)
 from app.fetch.weather import fetch_weather_forecast
+from app.utils import BACKFILL_START_DEFAULT
 
 logger = logging.getLogger(__name__)
+
+# Fenêtres re-téléchargées à chaque job, en amont du dernier point en base :
+# les PN peuvent être resoumis jusqu'à la gate closure, les B1610 révisés
+# par les settlement runs suivants (II -> SF -> R1...).
+PN_REFETCH = timedelta(days=1)
+B1610_REFETCH = timedelta(days=3)
+# Les PN sont publiés en avance (~1 h) : on demande jusqu'à J+1.
+PN_LOOKAHEAD = timedelta(days=1)
 
 # ---------------------------------------------------------------------------
 # Helpers : persistance en base
@@ -83,16 +94,19 @@ async def refresh_weather(
     return saved
 
 
+def _refetch_start(time_from: Optional[datetime], margin: timedelta) -> datetime:
+    """Début de la fenêtre à re-télécharger (time_from en base est naïf, en UTC)."""
+    if time_from is None:
+        return BACKFILL_START_DEFAULT
+    return time_from.replace(tzinfo=timezone.utc) - margin
+
+
 async def fetch_next_pn():
-    """Fetche le settlement period suivant le dernier enregistré (HH:15 et HH:45)."""
+    """Re-télécharge les PN depuis la veille du dernier point en base jusqu'à J+1."""
     logger.info("[scheduler] job_fetch_next_pn start")
 
     with Session(engine) as session:
         lsp: PnLatestSettlementPeriod = crud.get_latest_settlement_period(session)
-
-    if lsp.settlement_period is None or lsp.time_from is None:
-        logger.warning("[scheduler] Aucun settlement period connu en base")
-        return None
 
     logger.info(
         "[scheduler] lsp: bmu_id=%s period=%s time_from=%s",
@@ -101,24 +115,28 @@ async def fetch_next_pn():
 
     try:
         async with httpx.AsyncClient() as client:
-            records = await fetch_day_pn(client, lsp.time_from + timedelta(days=1))
-            records += await fetch_day_pn(client, lsp.time_from)
-        _ = _save_pn_list(records)
-        logger.info("[scheduler] job_fetch_next_pn : %d records saved", len(records))
+            records = await fetch_pn(
+                client,
+                _refetch_start(lsp.time_from, PN_REFETCH),
+                datetime.now(timezone.utc) + PN_LOOKAHEAD,
+            )
+        saved = _save_pn_list(records)
+        logger.info("[scheduler] job_fetch_next_pn : %d records saved", saved)
     except Exception as exc:
         logger.error("[scheduler] job_fetch_next_pn failed: %s", exc, exc_info=True)
         records = None
     return records
 
 async def fetch_next_b1610():
+    """Re-télécharge les B1610 depuis 3 jours avant le dernier point en base jusqu'à maintenant.
+
+    Une seule requête /stream : tous les jours publiés entre-temps sont
+    sauvegardés, même si Elexon en publie plusieurs d'un coup.
+    """
     logger.info("[scheduler] job_fetch_next_b1610 start")
 
     with Session(engine) as session:
         lsp: B1610LatestSettlementPeriod = crud.get_latest_settlement_period_b1610(session)
-
-    if lsp.settlement_period is None or lsp.time_from is None:
-        logger.warning("[scheduler_b1610] Aucun settlement period connu en base")
-        return None
 
     logger.info(
         "[scheduler_b1610] lsp: bmu_id=%s period=%s time_from=%s",
@@ -127,8 +145,11 @@ async def fetch_next_b1610():
 
     try:
         async with httpx.AsyncClient() as client:
-            for i in range(-3, 3, 1):
-                records = await fetch_day_b1610(client, lsp.time_from + timedelta(days=i))
+            records = await fetch_b1610(
+                client,
+                _refetch_start(lsp.time_from, B1610_REFETCH),
+                datetime.now(timezone.utc),
+            )
         saved = _save_b1610_list(records)
         logger.info("[scheduler] job_fetch_next_b1610 : %d records saved", saved)
     except Exception as exc:
@@ -192,7 +213,7 @@ async def run_backfill() -> None:
         async with httpx.AsyncClient() as client:
             pn_records = await fetch_pn_backfill(
                 client,
-                dateTo=now,
+                dateTo=now + PN_LOOKAHEAD,
                 **backfill_kwargs,
             )
         saved = _save_pn_list(pn_records)
@@ -216,11 +237,14 @@ async def run_backfill() -> None:
     except Exception as exc:
         logger.error("[startup] REMIT refresh failed: %s", exc, exc_info=True)
 
+    # --- B1610 : resynchronisation complète ---
+    # Quelques requêtes /stream et un upsert en lot (quelques secondes) :
+    # comble les trous éventuels et récupère les révisions des settlement runs.
     try:
         async with httpx.AsyncClient() as client:
             b1610_records = await fetch_b1610_backfill(
                 client,
-                dateTo=now-timedelta(days=4),
+                dateTo=now,
             )
         saved = _save_b1610_list(b1610_records)
         logger.info("[startup] B1610 backfill : %d records saved", saved)
