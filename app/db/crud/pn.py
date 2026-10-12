@@ -3,6 +3,7 @@
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlmodel import Session, select, func, col
 
 from app.db.models import PnRecord
@@ -44,9 +45,20 @@ def upsert_pn(session: Session, data: PnCreate) -> PnRecord:
 
 
 def upsert_pn_bulk(session: Session, records: list[PnCreate]) -> int:
-    """Upsert en lot. Retourne le nombre d'enregistrements traités."""
-    for item in records:
-        upsert_pn(session, item)
+    """Upsert en lot : un INSERT … ON CONFLICT DO UPDATE (executemany) et un seul commit.
+
+    Retourne le nombre d'enregistrements traités.
+    """
+    if not records:
+        return 0
+    table = PnRecord.__table__
+    stmt = sqlite_insert(table)
+    stmt = stmt.on_conflict_do_update(
+        index_elements=[table.c.bmu_id, table.c.time_from],
+        set_={name: stmt.excluded[name] for name in ("time_to", "settlement_period", "level_mw", "source")},
+    )
+    session.exec(stmt, params=[r.model_dump() for r in records])
+    session.commit()
     return len(records)
 
 

@@ -23,27 +23,24 @@ logger = logging.getLogger(__name__)
 # Helpers : persistance en base
 # ---------------------------------------------------------------------------
 
+def _validate(records: list[dict], schema, label: str) -> list:
+    items = []
+    for item in records:
+        try:
+            items.append(schema(**item))
+        except Exception as exc:
+            logger.warning("%s invalid record %s: %s", label, item, exc)
+    return items
+
 def _save_pn_list(records: list[dict]) -> int:
-    saved = 0
+    items = _validate(records, PnCreate, "PN")
     with Session(engine) as session:
-        for item in records:
-            try:
-                crud.upsert_pn(session, PnCreate(**item))
-                saved += 1
-            except Exception as exc:
-                logger.warning("PN save error for %s: %s", item.get("bmu_id"), exc)
-    return saved
+        return crud.upsert_pn_bulk(session, items)
 
 def _save_b1610_list(records: list[dict]) -> int:
-    saved = 0
+    items = _validate(records, B1610Create, "B1610")
     with Session(engine) as session:
-        for item in records:
-            try:
-                crud.upsert_b1610(session, B1610Create(**item))
-                saved += 1
-            except Exception as exc:
-                logger.warning("B1610 save error for %s: %s", item.get("bmu_id"), exc)
-    return saved
+        return crud.upsert_b1610_bulk(session, items)
 
 def _save_remit_list(records: list[dict]) -> int:
     saved = 0
@@ -58,15 +55,9 @@ def _save_remit_list(records: list[dict]) -> int:
 
 
 def _save_weather_list(records: list[dict]) -> int:
-    saved = 0
+    items = _validate(records, WeatherCreate, "WEATHER")
     with Session(engine) as session:
-        for item in records:
-            try:
-                crud.upsert_weather(session, WeatherCreate(**item))
-                saved += 1
-            except Exception as exc:
-                logger.warning("WEATHER save error for %s: %s", item.get("time_from"), exc)
-    return saved
+        return crud.upsert_weather_bulk(session, items)
 
 async def refresh_remit() -> int:
     """Fetche et upsert tous les REMIT actifs.

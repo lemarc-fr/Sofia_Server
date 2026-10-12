@@ -3,6 +3,7 @@
 from datetime import datetime
 from typing import Optional
 
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlmodel import Session, select, func, col
 
 from app.db.models import WeatherRecord
@@ -29,8 +30,20 @@ def upsert_weather(session: Session, data: WeatherCreate) -> WeatherRecord:
 
 
 def upsert_weather_bulk(session: Session, records: list[WeatherCreate]) -> int:
-    for item in records:
-        upsert_weather(session, item)
+    """Upsert en lot : un INSERT … ON CONFLICT DO UPDATE (executemany) et un seul commit.
+
+    Retourne le nombre d'enregistrements traités.
+    """
+    if not records:
+        return 0
+    table = WeatherRecord.__table__
+    stmt = sqlite_insert(table)
+    stmt = stmt.on_conflict_do_update(
+        index_elements=[table.c.time_from],
+        set_={name: stmt.excluded[name] for name in ("time_to", "wind_speed", "source")},
+    )
+    session.exec(stmt, params=[r.model_dump() for r in records])
+    session.commit()
     return len(records)
 
 
