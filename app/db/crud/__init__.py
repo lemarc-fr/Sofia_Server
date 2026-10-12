@@ -31,7 +31,7 @@ from app.db.crud.b1610 import (
     get_b1610_records,
     get_latest_settlement_period_b1610,
     get_latest_b1610_time,
-    get_top_production_windows,
+    get_top_production_windows as get_top_production_windows_b1610,
     get_generation_series_b1610,
 )
 
@@ -61,6 +61,6 @@ __all__ = [
     "get_b1610_records",
     "get_latest_settlement_period_b1610",
     "get_latest_b1610_time",
-    "get_top_production_windows",
+    "get_top_production_windows_b1610",
     "get_generation_series_b1610",
 ]

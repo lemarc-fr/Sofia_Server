@@ -26,7 +26,7 @@ def b1610_latest_settlement(
 
 @router.get("/top-production", response_model=B1610TopProductionWindows)
 def top_production_windows(session: SessionDep):
-    return crud.get_top_production_windows(session, SOFIA_BMUS)
+    return crud.get_top_production_windows_b1610(session, SOFIA_BMUS)
 
 
 @router.get("/{bmu_id}", response_model=list[B1610Response])
