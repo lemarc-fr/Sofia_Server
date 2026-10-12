@@ -2,6 +2,7 @@ import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.middleware.gzip import GZipMiddleware
 
 from app.api.routers.pn import router as pn_router
 from app.api.routers.remit import router as remit_router
@@ -33,6 +34,9 @@ def create_app() -> FastAPI:
         logger.info("[shutdown] Scheduler stopped")
 
     app = FastAPI(title="Sofia Wind Farm API", lifespan=lifespan)
+    # Les séries JSON (~1 Mo par BMU) se compressent 12 à 24 fois ; OkHttp et URLSession
+    # décompressent de façon transparente.
+    app.add_middleware(GZipMiddleware, minimum_size=1000)
 
     app.include_router(pn_router)
     app.include_router(remit_router)
