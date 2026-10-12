@@ -105,5 +105,8 @@ def list_remits(
 
 
 def get_remit_by_id(session: Session, remit_id: int) -> Optional[RemitRecord]:
-    """Retourne un REMIT par son identifiant Elexon."""
-    return session.get(RemitRecord, remit_id)
+    """Retourne un REMIT par son identifiant Elexon.
+
+    `id` n'est pas la clé primaire (c'est `mrid`) : session.get ne convient pas.
+    """
+    return session.exec(select(RemitRecord).where(RemitRecord.id == remit_id)).first()
