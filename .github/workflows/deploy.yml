@@ -3,14 +3,17 @@ name: Deploy to Raspberry Pi
 on:
   workflow_dispatch:
 
+# Un seul déploiement à la fois.
+concurrency:
+  group: deploy-raspberry-pi
+  cancel-in-progress: false
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
-      - name: Checkout repository (with submodules)
-        uses: actions/checkout@v4
-
       - name: Setup SSH agent
         uses: webfactory/ssh-agent@v0.9.0
         with:
@@ -18,21 +21,51 @@ jobs:
 
       - name: Deploy to Raspberry Pi
         run: |
-          ssh -o StrictHostKeyChecking=no -p 18005 Marc@lemarc.fr << 'EOF'
-          set -e
+          ssh -o StrictHostKeyChecking=no -p 18005 Marc@lemarc.fr bash -s << 'EOF'
+          set -euo pipefail
           cd /home/Marc/Web/SofiaServer
-          
+
           echo "Stop service"
           sudo systemctl stop sofia
-          
+
+          # Sauvegarde avant la mise à jour : le démarrage peut migrer le schéma
+          # (app/db/database.py). Le service est arrêté, une copie est cohérente.
+          # On garde les 5 dernières.
+          backup=""
+          if [ -f sofia.db ]; then
+            mkdir -p backups
+            backup="backups/sofia-$(date -u +%Y%m%dT%H%M%SZ)-$(git rev-parse --short HEAD).db"
+            cp sofia.db "$backup"
+            echo "Database backed up to $backup"
+            ls -1t backups/sofia-*.db | tail -n +6 | xargs -r rm --
+          fi
+
           echo "Pulling latest code..."
+          previous=$(git rev-parse --short HEAD)
           git fetch --all
           git reset --hard origin/master
-          
+          echo "Deploying $(git log -1 --format='%h %s') (previous: $previous)"
+
           echo "match requirements"
           source .venv/bin/activate
-          pip install -r requirements.txt
-          
+          pip install -q -r requirements.txt
+
           sudo systemctl start sofia
-          sudo systemctl status sofia --no-pager -l
+
+          # L'API ne répond qu'après l'éventuelle migration et le backfill de démarrage.
+          echo "Waiting for the API..."
+          for i in $(seq 1 60); do
+            if curl -sf -o /dev/null http://127.0.0.1:8000/pn/date-range; then
+              echo "API up after about $((i * 5)) s"
+              curl -s http://127.0.0.1:8000/b1610/latest-settlement-period; echo
+              exit 0
+            fi
+            sleep 5
+          done
+
+          echo "The API did not answer within 5 minutes"
+          sudo systemctl status sofia --no-pager -l || true
+          sudo -n journalctl -u sofia -n 80 --no-pager || journalctl -u sofia -n 80 --no-pager || true
+          echo "To roll back: git reset --hard $previous && cp $backup sofia.db && sudo systemctl restart sofia"
+          exit 1
           EOF

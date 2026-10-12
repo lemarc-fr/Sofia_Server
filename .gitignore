@@ -4,3 +4,4 @@ __pycache__/
 *.pyo
 *.pyd
 dev_utils/*.txt
+backups/
