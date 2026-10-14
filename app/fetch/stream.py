@@ -6,6 +6,7 @@ settlement period demande une requête par SP (50 par jour).
 """
 
 from datetime import datetime, time, timedelta
+from typing import Optional
 
 import httpx
 
@@ -49,6 +50,32 @@ async def fetch_stream(
             params={"from": iso_utc(start), "to": iso_utc(end), "bmUnit": BMU_IDS},
             timeout=60.0,
         )
+        resp.raise_for_status()
+        rows.extend(resp.json())
+        start = end
+    return rows
+
+
+async def fetch_stream_by_publish(
+        client: httpx.AsyncClient,
+        dataset: str,
+        publish_from: datetime,
+        publish_to: datetime,
+        bm_units: Optional[list[str]] = None,
+) -> list[dict]:
+    """Lignes de `dataset` publiées entre publish_from et publish_to.
+
+    Pour les jeux filtrés par date de publication (UOU2T14D, AGWS) : une même
+    période peut revenir dans plusieurs publications, à dédoublonner par l'appelant.
+    """
+    rows: list[dict] = []
+    start, publish_to = as_utc(publish_from), as_utc(publish_to)
+    while start < publish_to:
+        end = min(start + STREAM_CHUNK, publish_to)
+        params: dict = {"publishDateTimeFrom": iso_utc(start), "publishDateTimeTo": iso_utc(end)}
+        if bm_units:
+            params["bmUnit"] = bm_units
+        resp = await client.get(f"{INSIGHTS_BASE}/datasets/{dataset}/stream", params=params, timeout=60.0)
         resp.raise_for_status()
         rows.extend(resp.json())
         start = end

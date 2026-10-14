@@ -6,7 +6,7 @@ déduisent (voir app.utils.settlement_period). Ce sont des tables WITHOUT ROWID 
 les lignes sont rangées directement dans l'index de la clé primaire.
 """
 
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Optional
 from sqlmodel import Field, SQLModel
 
@@ -173,3 +173,69 @@ class B1610TotalRecord(_TotalMixin, SQLModel, table=True):
     )
     quantity: float = Field(description="Sum of the units' B1610, MWh")
     units: int = Field(description="Number of units in the sum")
+
+
+# ---------------------------------------------------------------------------
+# MEL (Maximum Export Limit)
+# ---------------------------------------------------------------------------
+
+class MelRecord(_HalfHourMixin, SQLModel, table=True):
+    """MEL : puissance maximale exportable déclarée, moyenne sur le settlement period."""
+
+    __tablename__ = "mel"
+    __table_args__ = {"sqlite_with_rowid": False}
+    bmu_id: str = Field(
+        primary_key=True,
+        max_length=32,
+        description="BMU identifier",
+    )
+    time_from: datetime = Field(
+        primary_key=True,
+        description="Start of the settlement period (UTC)",
+    )
+    level_mw: float = Field(
+        description="MEL in MW (mean over the settlement period)",
+    )
+
+
+class MelTotalRecord(_TotalMixin, SQLModel, table=True):
+    """Somme des MEL des unités Sofia par settlement period."""
+
+    __tablename__ = "mel_total"
+    __table_args__ = {"sqlite_with_rowid": False}
+    time_from: datetime = Field(
+        primary_key=True,
+        description="Start of the settlement period (UTC)",
+    )
+    level_mw: float = Field(description="Sum of the units' MEL, MW")
+    units: int = Field(description="Number of units in the sum")
+
+
+# ---------------------------------------------------------------------------
+# UOU2T14D : puissance utilisable prévue, J+2 à J+14
+# ---------------------------------------------------------------------------
+
+class UouRecord(SQLModel, table=True):
+    """Dernière prévision de puissance utilisable d'une unité pour un jour."""
+
+    __tablename__ = "uou2t14d"
+    __table_args__ = {"sqlite_with_rowid": False}
+    bmu_id: str = Field(primary_key=True, max_length=32, description="BMU identifier")
+    forecast_date: date = Field(primary_key=True, description="Day of the forecast")
+    output_usable: float = Field(description="Output usable, MW")
+    publish_time: datetime = Field(description="Publication of this forecast (UTC)")
+
+
+# ---------------------------------------------------------------------------
+# AGWS : éolien et solaire de toute la Grande-Bretagne
+# ---------------------------------------------------------------------------
+
+class AgwsRecord(_HalfHourMixin, SQLModel, table=True):
+    """Production nationale d'un type (Wind Offshore, Wind Onshore, Solar) sur un SP."""
+
+    __tablename__ = "agws"
+    __table_args__ = {"sqlite_with_rowid": False}
+    time_from: datetime = Field(primary_key=True, description="Start of the settlement period (UTC)")
+    psr_type: str = Field(primary_key=True, max_length=32, description="Wind Offshore, Wind Onshore or Solar")
+    quantity: float = Field(description="Generation, MW")
+    publish_time: datetime = Field(description="Publication of this value (UTC)")

@@ -10,6 +10,9 @@ from app.api.routers.visual import router as visual_router
 from app.api.routers.weather import router as weather_router
 from app.api.routers.b1610 import router as b1610_router
 from app.api.routers.quality import router as quality_router
+from app.api.routers.mel import router as mel_router
+from app.api.routers.uou import router as uou_router
+from app.api.routers.agws import router as agws_router
 from app.db.database import init_db
 from app.scheduler import create_scheduler, run_backfill
 
@@ -45,5 +48,8 @@ def create_app() -> FastAPI:
     app.include_router(visual_router)
     app.include_router(b1610_router)
     app.include_router(quality_router)
+    app.include_router(mel_router)
+    app.include_router(uou_router)
+    app.include_router(agws_router)
 
     return app

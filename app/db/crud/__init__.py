@@ -37,6 +37,23 @@ from app.db.crud.b1610 import (
     get_b1610_totals,
 )
 from app.db.crud.totals import refresh_totals
+from app.db.crud.mel import (
+    upsert_mel_bulk,
+    get_latest_mel_time,
+    get_mel_records,
+    get_mel_totals,
+)
+from app.db.crud.uou import (
+    upsert_uou_bulk,
+    get_uou_records,
+    get_uou_totals,
+)
+from app.db.crud.agws import (
+    upsert_agws_bulk,
+    get_latest_agws_publish,
+    get_agws_records,
+    get_agws_latest,
+)
 
 __all__ = [
     "upsert_pn",
@@ -69,4 +86,15 @@ __all__ = [
     "get_generation_series_b1610",
     "get_b1610_totals",
     "refresh_totals",
+    "upsert_mel_bulk",
+    "get_latest_mel_time",
+    "get_mel_records",
+    "get_mel_totals",
+    "upsert_uou_bulk",
+    "get_uou_records",
+    "get_uou_totals",
+    "upsert_agws_bulk",
+    "get_latest_agws_publish",
+    "get_agws_records",
+    "get_agws_latest",
 ]

@@ -8,7 +8,7 @@ sont plus stockés mais déduits de time_from : les apps déjà installées lise
 ces champs.
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Optional
 from pydantic import BaseModel, field_validator, Field
 
@@ -213,3 +213,90 @@ class B1610Response(BaseModel):
     settlement_period: int
 
     model_config = {"from_attributes": True}
+
+# ---------------------------------------------------------------------------
+# MEL schemas
+# ---------------------------------------------------------------------------
+
+class MelCreate(BaseModel):
+    bmu_id: str
+    time_from: datetime
+    level_mw: float
+
+    @field_validator("bmu_id")
+    @classmethod
+    def bmu_id_must_be_known(cls, v: str) -> str:
+        if v not in BMU_IDS:
+            raise ValueError(f"bmu_id '{v}' not in allowed list: {BMU_IDS}")
+        return v
+
+
+class MelResponse(BaseModel):
+    """Même forme que PnResponse (level_mw en MW)."""
+    bmu_id: str
+    time_from: datetime
+    time_to: datetime
+    settlement_period: int
+    level_mw: float
+    source: str = "mel"
+
+    model_config = {"from_attributes": True}
+
+
+# ---------------------------------------------------------------------------
+# UOU2T14D schemas
+# ---------------------------------------------------------------------------
+
+class UouCreate(BaseModel):
+    bmu_id: str
+    forecast_date: date
+    output_usable: float
+    publish_time: datetime
+
+    @field_validator("bmu_id")
+    @classmethod
+    def bmu_id_must_be_known(cls, v: str) -> str:
+        if v not in BMU_IDS:
+            raise ValueError(f"bmu_id '{v}' not in allowed list: {BMU_IDS}")
+        return v
+
+
+class UouResponse(BaseModel):
+    """Puissance utilisable prévue pour un jour (une unité, ou SOFIA_TOTAL)."""
+    bmu_id: str
+    forecast_date: date
+    output_usable: float
+    publish_time: datetime
+
+    model_config = {"from_attributes": True}
+
+
+# ---------------------------------------------------------------------------
+# AGWS schemas
+# ---------------------------------------------------------------------------
+
+class AgwsCreate(BaseModel):
+    time_from: datetime
+    psr_type: str
+    quantity: float
+    publish_time: datetime
+
+
+class AgwsResponse(BaseModel):
+    time_from: datetime
+    time_to: datetime
+    settlement_period: int
+    psr_type: str
+    quantity: float
+    publish_time: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class AgwsLatest(BaseModel):
+    """Dernière demi-heure publiée, un champ par type (MW)."""
+    time_from: Optional[datetime] = None
+    wind_offshore_mw: Optional[float] = None
+    wind_onshore_mw: Optional[float] = None
+    solar_mw: Optional[float] = None
+    publish_time: Optional[datetime] = None

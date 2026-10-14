@@ -12,12 +12,12 @@ logger = logging.getLogger(__name__)
 def _level(value, fallback) -> float:
     return float(value if value is not None else fallback)
 
-def _parse_pn(data: list[dict], since: datetime) -> list[dict]:
+def parse_levels(data: list[dict], since: datetime) -> list[dict]:
     """Une valeur par (BMU, settlement period) : la moyenne des segments du SP.
 
-    Un PN est une courbe par segments [timeFrom, timeTo] allant de levelFrom à
-    levelTo. Le plus souvent il y a un seul segment plat de 30 min, mais un SP
-    peut en contenir plusieurs (ex. 16:30-16:34 puis 16:34-17:00) : on garde la
+    Un PN (comme un MEL) est une courbe par segments [timeFrom, timeTo] allant de
+    levelFrom à levelTo. Le plus souvent il y a un seul segment plat de 30 min, mais
+    un SP peut en contenir plusieurs (ex. 16:30-16:34 puis 16:34-17:00) : on garde la
     moyenne pondérée par la durée, comparable au B1610 (énergie du SP).
 
     Les SP qui commencent avant `since` sont ignorés : Elexon renvoie aussi le
@@ -71,7 +71,7 @@ async def fetch_pn(
     """
     data = await fetch_stream(client, "PN", time_from, time_to)
     logger.debug("[pn] %s -> %s : %d lignes", time_from, time_to, len(data))
-    return _parse_pn(data, since=time_from)
+    return parse_levels(data, since=time_from)
 
 async def fetch_pn_backfill(
         client: httpx.AsyncClient,

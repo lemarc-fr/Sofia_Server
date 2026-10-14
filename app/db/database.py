@@ -30,7 +30,8 @@ engine = create_engine(
 #   1 (ou 0) : séries avec time_to, settlement_period et source
 #   2        : séries réduites à time_from + valeur, tables WITHOUT ROWID
 #   3        : + pn_total et b1610_total (somme des unités Sofia)
-SCHEMA_VERSION = 3
+#   4        : + mel, mel_total, uou2t14d et agws (tables nouvelles, remplies par le backfill)
+SCHEMA_VERSION = 4
 
 _LEGACY_INDEXES = ("ix_pn_time_from", "ix_pn_bmu_time_range", "ix_weather_time_to")
 

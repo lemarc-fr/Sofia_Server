@@ -12,10 +12,11 @@ from sqlmodel import Session
 from app.db.database import engine
 from app.db import crud
 from app.db.schemas import PnCreate, RemitCreate, PnLatestSettlementPeriod, WeatherCreate, B1610Create, \
-    B1610LatestSettlementPeriod
+    B1610LatestSettlementPeriod, MelCreate, UouCreate, AgwsCreate
 from app.fetch import (
     fetch_pn, fetch_pn_backfill, fetch_b1610, fetch_b1610_backfill,
     fetch_active_remit, fetch_weather_backfill,
+    fetch_mel, fetch_mel_backfill, fetch_uou, fetch_agws,
 )
 from app.fetch.weather import fetch_weather_forecast
 from app.utils import BACKFILL_START_DEFAULT
@@ -29,6 +30,13 @@ PN_REFETCH = timedelta(days=1)
 B1610_REFETCH = timedelta(days=3)
 # Les PN sont publiés en avance (~1 h) : on demande jusqu'à J+1.
 PN_LOOKAHEAD = timedelta(days=1)
+# MEL : même publication que le PN.
+MEL_REFETCH = timedelta(days=1)
+# UOU2T14D couvre J+2 à J+14 : les publications des 3 derniers jours donnent aussi J et J+1.
+UOU_BACKFILL = timedelta(days=3)
+UOU_REFETCH = timedelta(hours=3)
+# AGWS : publié ~2 h 30 après chaque demi-heure, parfois révisé.
+AGWS_REFETCH = timedelta(days=1)
 
 # ---------------------------------------------------------------------------
 # Helpers : persistance en base
@@ -69,6 +77,21 @@ def _save_weather_list(records: list[dict]) -> int:
     items = _validate(records, WeatherCreate, "WEATHER")
     with Session(engine) as session:
         return crud.upsert_weather_bulk(session, items)
+
+def _save_mel_list(records: list[dict]) -> int:
+    items = _validate(records, MelCreate, "MEL")
+    with Session(engine) as session:
+        return crud.upsert_mel_bulk(session, items)
+
+def _save_uou_list(records: list[dict]) -> int:
+    items = _validate(records, UouCreate, "UOU2T14D")
+    with Session(engine) as session:
+        return crud.upsert_uou_bulk(session, items)
+
+def _save_agws_list(records: list[dict]) -> int:
+    items = _validate(records, AgwsCreate, "AGWS")
+    with Session(engine) as session:
+        return crud.upsert_agws_bulk(session, items)
 
 async def refresh_remit() -> int:
     """Fetche et upsert tous les REMIT actifs.
@@ -157,6 +180,44 @@ async def fetch_next_b1610():
         records = None
     return records
 
+async def fetch_next_mel() -> Optional[int]:
+    """Re-télécharge les MEL depuis la veille du dernier point en base jusqu'à J+1."""
+    with Session(engine) as session:
+        latest = crud.get_latest_mel_time(session)
+    try:
+        async with httpx.AsyncClient() as client:
+            records = await fetch_mel(
+                client,
+                _refetch_start(latest, MEL_REFETCH),
+                datetime.now(timezone.utc) + PN_LOOKAHEAD,
+            )
+        saved = _save_mel_list(records)
+        logger.info("[scheduler] job_fetch_next_mel : %d records saved", saved)
+        return saved
+    except Exception as exc:
+        logger.error("[scheduler] job_fetch_next_mel failed: %s", exc, exc_info=True)
+        return None
+
+
+async def refresh_uou(window: timedelta = UOU_REFETCH) -> int:
+    """Dernières prévisions UOU2T14D publiées pendant `window`."""
+    now = datetime.now(timezone.utc)
+    async with httpx.AsyncClient() as client:
+        records = await fetch_uou(client, now - window, now)
+    saved = _save_uou_list(records)
+    logger.info("[uou] refresh : %d records saved", saved)
+    return saved
+
+
+async def refresh_agws(since: Optional[datetime] = None) -> int:
+    """Valeurs AGWS publiées depuis `since` (par défaut : les dernières 24 h)."""
+    now = datetime.now(timezone.utc)
+    async with httpx.AsyncClient() as client:
+        records = await fetch_agws(client, since or now - AGWS_REFETCH, now)
+    saved = _save_agws_list(records)
+    logger.info("[agws] refresh : %d records saved", saved)
+    return saved
+
 # ---------------------------------------------------------------------------
 # Jobs scheduler
 # ---------------------------------------------------------------------------
@@ -166,6 +227,23 @@ async def job_fetch_next_pn() -> None:
 
 async def job_fetch_next_b1610() -> None:
     await fetch_next_b1610()
+
+async def job_fetch_next_mel() -> None:
+    await fetch_next_mel()
+
+async def job_fetch_uou() -> None:
+    """Rafraîchit les prévisions UOU2T14D (republiées toutes les heures)."""
+    try:
+        await refresh_uou()
+    except Exception as exc:
+        logger.error("[scheduler] job_fetch_uou failed: %s", exc, exc_info=True)
+
+async def job_fetch_agws() -> None:
+    """Rafraîchit l'éolien et le solaire nationaux (publiés toutes les 30 min)."""
+    try:
+        await refresh_agws()
+    except Exception as exc:
+        logger.error("[scheduler] job_fetch_agws failed: %s", exc, exc_info=True)
 
 async def job_fetch_remit() -> None:
     """Rafraîchit les REMIT actifs (HH:00)."""
@@ -251,6 +329,39 @@ async def run_backfill() -> None:
     except Exception as exc:
         logger.error("[startup] B1610 backfill failed: %s", exc, exc_info=True)
 
+    # --- MEL : comme le PN, depuis le dernier point en base (ou le début) ---
+    with Session(engine) as session:
+        latest_mel = crud.get_latest_mel_time(session)
+    try:
+        mel_kwargs: dict = {}
+        if latest_mel is not None:
+            mel_kwargs = {"dateFrom": latest_mel.replace(tzinfo=timezone.utc) - timedelta(days=2)}
+        async with httpx.AsyncClient() as client:
+            mel_records = await fetch_mel_backfill(client, dateTo=now + PN_LOOKAHEAD, **mel_kwargs)
+        saved = _save_mel_list(mel_records)
+        logger.info("[startup] MEL backfill : %d records saved", saved)
+    except Exception as exc:
+        logger.error("[startup] MEL backfill failed: %s", exc, exc_info=True)
+
+    # --- UOU2T14D : publications des 3 derniers jours (J et J+1 compris) ---
+    try:
+        saved = await refresh_uou(UOU_BACKFILL)
+        logger.info("[startup] UOU2T14D backfill : %d records saved", saved)
+    except Exception as exc:
+        logger.error("[startup] UOU2T14D backfill failed: %s", exc, exc_info=True)
+
+    # --- AGWS : depuis la dernière publication en base (ou le début) ---
+    with Session(engine) as session:
+        latest_agws = crud.get_latest_agws_publish(session)
+    try:
+        since = BACKFILL_START_DEFAULT
+        if latest_agws is not None:
+            since = latest_agws.replace(tzinfo=timezone.utc) - AGWS_REFETCH
+        saved = await refresh_agws(since)
+        logger.info("[startup] AGWS backfill : %d records saved", saved)
+    except Exception as exc:
+        logger.error("[startup] AGWS backfill failed: %s", exc, exc_info=True)
+
     logger.info("[startup] Backfill complete")
 
 
@@ -292,6 +403,31 @@ def create_scheduler() -> AsyncIOScheduler:
         name="Fetch B1610 next settlement period",
         max_instances=1,
         misfire_grace_time=60,
+    )
+
+    scheduler.add_job(
+        job_fetch_next_mel,
+        trigger=CronTrigger(minute="15,45,00,30", timezone="UTC"),
+        id="fetch_next_mel",
+        name="Fetch MEL next settlement period",
+        max_instances=1,
+        misfire_grace_time=60,
+    )
+    scheduler.add_job(
+        job_fetch_uou,
+        trigger=CronTrigger(minute="10", timezone="UTC"),
+        id="fetch_uou",
+        name="Fetch UOU2T14D latest forecast",
+        max_instances=1,
+        misfire_grace_time=120,
+    )
+    scheduler.add_job(
+        job_fetch_agws,
+        trigger=CronTrigger(minute="5,35", timezone="UTC"),
+        id="fetch_agws",
+        name="Fetch AGWS national wind and solar",
+        max_instances=1,
+        misfire_grace_time=120,
     )
 
     return scheduler
