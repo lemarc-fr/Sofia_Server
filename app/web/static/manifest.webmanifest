@@ -1,0 +1,14 @@
+{
+  "name": "Sofia",
+  "short_name": "Sofia",
+  "description": "Production en direct du parc éolien offshore Sofia",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0F1724",
+  "theme_color": "#0F1724",
+  "icons": [
+    { "src": "/static/icon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "/static/icon-180.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}

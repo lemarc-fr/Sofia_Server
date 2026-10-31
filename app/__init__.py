@@ -15,6 +15,7 @@ from app.api.routers.uou import router as uou_router
 from app.api.routers.agws import router as agws_router
 from app.db.database import init_db
 from app.scheduler import create_scheduler, run_backfill
+from app.web import router as web_router, static_files
 
 logger = logging.getLogger(__name__)
 
@@ -51,5 +52,9 @@ def create_app() -> FastAPI:
     app.include_router(mel_router)
     app.include_router(uou_router)
     app.include_router(agws_router)
+
+    # Version web de l'app (https://sofia.lemarc.fr/)
+    app.include_router(web_router)
+    app.mount("/static", static_files, name="static")
 
     return app

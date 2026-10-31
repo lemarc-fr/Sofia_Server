@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Sofia</title>
+    <meta name="description" content="Production en direct du parc éolien offshore Sofia">
+    <meta name="theme-color" content="#F5F7FA" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#0F1724" media="(prefers-color-scheme: dark)">
+    <meta name="color-scheme" content="light dark">
+    <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/static/icon-180.png">
+    <link rel="manifest" href="/static/manifest.webmanifest">
+    <link rel="stylesheet" href="/static/sofia.css">
+    <script type="module" src="/static/app.js"></script>
+</head>
+<body>
+<div class="refresh-indicator" id="refresh-indicator" hidden><span class="spinner"></span></div>
+
+<!-- Onglet Graphique (GraphScreen.kt) -->
+<main class="view" id="view-graph" data-tab="graph">
+    <div class="page-spinner"><span class="spinner"></span></div>
+    <div class="page-content">
+        <header class="page-header">
+            <h1 class="headline-medium" data-i18n="title_graph"></h1>
+            <button class="icon-button" type="button" data-action="refresh" data-i18n-label="action_refresh">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+            </button>
+        </header>
+        <div class="error-slot" id="graph-error"></div>
+
+        <div class="graph-layout">
+            <div class="graph-side">
+                <section class="card gauge-card">
+                    <div class="gauge">
+                        <canvas id="gauge" width="240" height="240" aria-hidden="true"></canvas>
+                        <div class="gauge-text" aria-live="polite">
+                            <div class="headline-small bold" id="gauge-value">0 MW</div>
+                            <div class="body-medium muted" id="gauge-capacity"></div>
+                            <div class="body-small muted" id="gauge-time"></div>
+                        </div>
+                    </div>
+                </section>
+                <section class="card info-card" id="next-days"></section>
+                <section class="card info-card" id="gb-context"></section>
+            </div>
+            <div class="graph-main">
+                <div class="chip-row" id="dataset-chips" role="group" data-no-swipe></div>
+                <section class="card chart-card">
+                    <h2 class="title-medium" data-i18n="chart_title"></h2>
+                    <div class="chip-row" id="window-chips" role="group" data-no-swipe></div>
+                    <div class="chart" id="chart" data-no-swipe>
+                        <div class="chart-units"><span data-unit-left></span><span data-unit-right></span></div>
+                        <canvas tabindex="0" role="img"></canvas>
+                        <div class="chart-tooltip" hidden></div>
+                    </div>
+                    <div class="chart-empty" id="chart-empty" hidden>
+                        <svg class="chart-empty-art" viewBox="0 0 300 200" preserveAspectRatio="none" aria-hidden="true">
+                            <path class="grid" d="M0 40H300M0 80H300M0 120H300M0 160H300"/>
+                            <path class="ghost" d="M0 140C75 60 135 180 195 100C240 50 270 80 300 40"/>
+                        </svg>
+                        <div class="chart-empty-message">
+                            <div class="title-medium" data-i18n="chart_empty_title"></div>
+                            <div class="body-small muted" data-i18n="chart_empty_message"></div>
+                        </div>
+                    </div>
+                    <p class="chart-hint body-small muted" data-i18n="chart_hint"></p>
+                </section>
+            </div>
+        </div>
+        <footer class="page-footer body-small muted" data-footer></footer>
+    </div>
+</main>
+
+<!-- Onglet Alertes (RemitScreen.kt) -->
+<main class="view narrow" id="view-alerts" data-tab="alerts" hidden>
+    <div class="page-spinner"><span class="spinner"></span></div>
+    <div class="page-content">
+        <header class="page-header">
+            <div>
+                <h1 class="headline-medium bold" data-i18n="tab_remit"></h1>
+                <div class="body-small muted" id="alerts-updated"></div>
+            </div>
+            <button class="icon-button" type="button" data-action="refresh" data-i18n-label="action_refresh">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+            </button>
+        </header>
+        <div class="error-slot" id="alerts-error"></div>
+        <div class="stack" id="alerts-list"></div>
+        <footer class="page-footer body-small muted" data-footer></footer>
+    </div>
+</main>
+
+<!-- Détail d'une alerte (RemitDetailScreen.kt) -->
+<main class="view narrow" id="view-detail" hidden>
+    <header class="detail-bar">
+        <button class="icon-button" type="button" id="detail-back" data-i18n-label="action_back">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+        </button>
+    </header>
+    <div class="stack" id="detail-content"></div>
+</main>
+
+<!-- Barre d'onglets flottante (FloatingTabBar.kt) -->
+<nav class="tab-bar" id="tab-bar">
+    <div class="tab-bar-pill" role="tablist">
+        <button class="tab" type="button" role="tab" data-tab="graph" aria-controls="view-graph">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 18.49l6-6.01 4 4L22 6.92l-1.41-1.41-7.09 7.97-4-4L2 16.99z"/></svg>
+            <span data-i18n="tab_graph"></span>
+        </button>
+        <button class="tab" type="button" role="tab" data-tab="alerts" aria-controls="view-alerts">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>
+            <span data-i18n="tab_remit"></span>
+        </button>
+    </div>
+</nav>
+
+<noscript><p class="noscript">JavaScript est nécessaire pour afficher la production de Sofia. API : <a href="/docs">/docs</a></p></noscript>
+</body>
+</html>
