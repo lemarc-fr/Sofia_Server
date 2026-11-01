@@ -23,6 +23,12 @@ def index():
     return FileResponse(STATIC_DIR / "index.html", headers=_NO_CACHE)
 
 
+# Politique de confidentialité des apps (lien dans l'app iOS et sur l'App Store)
+@router.get("/privacy")
+def privacy():
+    return FileResponse(STATIC_DIR / "privacy.html", headers=_NO_CACHE)
+
+
 class _RevalidatedStaticFiles(StaticFiles):
     def file_response(self, *args, **kwargs):
         response = super().file_response(*args, **kwargs)

@@ -37,6 +37,14 @@ def test_index_serves_web_app(client):
     assert '<script type="module" src="/static/app.js">' in response.text
 
 
+def test_privacy_policy(client):
+    response = client.get("/privacy")
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/html")
+    assert "Privacy policy" in response.text
+
+
 @pytest.mark.parametrize(
     ("path", "content_type"),
     [
@@ -64,4 +72,5 @@ def test_web_routes_are_not_in_the_api_schema(client):
     paths = client.get("/openapi.json").json()["paths"]
 
     assert "/" not in paths
+    assert "/privacy" not in paths
     assert not any(path.startswith("/static") for path in paths)
