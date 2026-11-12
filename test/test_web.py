@@ -53,6 +53,10 @@ def test_privacy_policy(client):
         ("/static/sofia.css", "text/css"),
         ("/static/icon.svg", "image/svg+xml"),
         ("/static/manifest.webmanifest", "application/manifest+json"),
+        ("/static/pwa.js", "text/javascript"),
+        ("/static/icon-192.png", "image/png"),
+        ("/static/icon-512.png", "image/png"),
+        ("/static/icon-maskable-512.png", "image/png"),
     ],
 )
 def test_static_files(client, path, content_type):
@@ -61,6 +65,51 @@ def test_static_files(client, path, content_type):
     assert response.status_code == 200
     assert response.headers["content-type"].startswith(content_type)
     assert response.headers["cache-control"] == "no-cache"
+
+
+def test_service_worker_is_served_at_the_root(client):
+    """À la racine, la portée du service worker couvre la page ; sous /static/ elle ne le pourrait pas."""
+    response = client.get("/sw.js")
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/javascript")
+    assert response.headers["cache-control"] == "no-cache"
+    assert 'addEventListener("fetch"' in response.text
+
+
+def test_service_worker_precaches_existing_files(client):
+    import re
+
+    source = client.get("/sw.js").text
+    shell = re.search(r"const SHELL = \[(.*?)\];", source, re.S).group(1)
+    urls = re.findall(r'"([^"]+)"', shell)
+
+    assert "/" in urls and "/static/app.js" in urls
+    for url in urls:
+        assert client.get(url).status_code == 200, url
+
+
+def test_manifest_makes_the_page_installable(client):
+    """Critères d'installation : nom, start_url, affichage autonome, icônes PNG 192 et 512."""
+    manifest = client.get("/static/manifest.webmanifest").json()
+
+    assert manifest["name"] and manifest["short_name"]
+    assert manifest["start_url"] == "/"
+    assert manifest["scope"] == "/"
+    assert manifest["display"] == "standalone"
+    png_sizes = {icon["sizes"] for icon in manifest["icons"] if icon["type"] == "image/png"}
+    assert {"192x192", "512x512"} <= png_sizes
+    assert any(icon.get("purpose") == "maskable" for icon in manifest["icons"])
+    for icon in manifest["icons"]:
+        assert client.get(icon["src"]).status_code == 200, icon["src"]
+
+
+def test_index_links_the_manifest_and_the_install_ui(client):
+    page = client.get("/").text
+
+    assert '<link rel="manifest" href="/static/manifest.webmanifest">' in page
+    assert 'data-action="install"' in page
+    assert 'id="install-banner"' in page
 
 
 def test_static_files_stay_in_their_directory(client):
@@ -73,4 +122,5 @@ def test_web_routes_are_not_in_the_api_schema(client):
 
     assert "/" not in paths
     assert "/privacy" not in paths
+    assert "/sw.js" not in paths
     assert not any(path.startswith("/static") for path in paths)

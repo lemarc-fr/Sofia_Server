@@ -4,6 +4,7 @@
 import * as api from "./api.js";
 import { TimeChart, lowerBound } from "./chart.js";
 import { Gauge } from "./gauge.js";
+import { initPwa } from "./pwa.js";
 import { LANG, alertDate, clock, dayMonth, dayMonthShort, int, isSameLocalDay, percent1, t, tPlural } from "./i18n.js";
 import { computeUnitStatuses, effectiveAvailableMw, groupOutageProfile, groupRemits, startsIn, unitNumber } from "./remit.js";
 
@@ -702,6 +703,7 @@ function startTimers() {
 }
 
 localizeStatic();
+initPwa();
 state.route = parseRoute();
 bindNavigation();
 renderRoute();

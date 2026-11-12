@@ -10,12 +10,18 @@
     <meta name="color-scheme" content="light dark">
     <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/static/icon-180.png">
+    <!-- Installable (PWA) : manifeste + service worker /sw.js, voir pwa.js -->
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Sofia">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <link rel="manifest" href="/static/manifest.webmanifest">
     <link rel="stylesheet" href="/static/sofia.css">
     <script type="module" src="/static/app.js"></script>
 </head>
 <body>
 <div class="refresh-indicator" id="refresh-indicator" hidden><span class="spinner"></span></div>
+<div class="offline-pill label-medium" id="offline-pill" role="status" data-i18n="offline_notice" hidden></div>
 
 <!-- Onglet Graphique (GraphScreen.kt) -->
 <main class="view" id="view-graph" data-tab="graph">
@@ -23,11 +29,25 @@
     <div class="page-content">
         <header class="page-header">
             <h1 class="headline-medium" data-i18n="title_graph"></h1>
-            <button class="icon-button" type="button" data-action="refresh" data-i18n-label="action_refresh">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
-            </button>
+            <div class="page-actions">
+                <button class="icon-button" type="button" data-action="install" data-i18n-label="install_action" hidden>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z"/></svg>
+                </button>
+                <button class="icon-button" type="button" data-action="refresh" data-i18n-label="action_refresh">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+                </button>
+            </div>
         </header>
         <div class="error-slot" id="graph-error"></div>
+        <section class="card install-banner" id="install-banner" hidden>
+            <img src="/static/icon.svg" alt="" width="40" height="40">
+            <div class="install-banner-text">
+                <div class="title-medium" data-i18n="install_title"></div>
+                <div class="body-small muted" data-i18n="install_message"></div>
+            </div>
+            <button class="text-button" type="button" id="install-dismiss" data-i18n="install_later"></button>
+            <button class="filled-button" type="button" data-action="install" data-i18n="install_action" hidden></button>
+        </section>
 
         <div class="graph-layout">
             <div class="graph-side">
@@ -114,6 +134,15 @@
         </button>
     </div>
 </nav>
+
+<!-- Installation sur iOS : pas d'invite, on montre le chemin (pwa.js) -->
+<dialog class="install-help" id="install-help" aria-labelledby="install-help-title">
+    <h2 class="title-medium" id="install-help-title" data-i18n="install_ios_title"></h2>
+    <ol class="body-medium" id="install-help-steps"></ol>
+    <div class="dialog-actions">
+        <button class="text-button" type="button" id="install-help-close" data-i18n="install_ios_close"></button>
+    </div>
+</dialog>
 
 <noscript><p class="noscript">JavaScript est nécessaire pour afficher la production de Sofia. API : <a href="/docs">/docs</a></p></noscript>
 </body>

@@ -248,6 +248,116 @@ button {
     animation: spin 1s linear infinite;
 }
 
+.text-button,
+.filled-button {
+    flex: none;
+    min-height: 40px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--primary);
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 500;
+    letter-spacing: 0.1px;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.text-button:hover {
+    background: color-mix(in srgb, var(--primary) 8%, transparent);
+}
+
+.filled-button {
+    padding: 0 24px;
+    background: var(--primary);
+    color: #FFFFFF;
+}
+
+.filled-button:hover {
+    background: color-mix(in srgb, var(--primary) 88%, #000000);
+}
+
+/* ── Installation (PWA) ────────────────────────────────────────────────── */
+
+.page-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.install-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.install-banner img {
+    flex: none;
+    border-radius: 10px;
+}
+
+.install-banner-text {
+    flex: 1 1 200px;
+    min-width: 0;
+}
+
+.install-banner .text-button {
+    margin-left: auto;
+}
+
+.install-help {
+    width: min(360px, calc(100vw - 32px));
+    padding: 24px;
+    border: 0;
+    border-radius: 28px;
+    background: var(--surface-container-high);
+    color: var(--on-surface);
+    box-shadow: var(--shadow);
+}
+
+.install-help::backdrop {
+    background: rgba(0, 0, 0, 0.45);
+}
+
+.install-help ol {
+    margin: 16px 0 8px;
+    padding-left: 20px;
+}
+
+.install-help li + li {
+    margin-top: 8px;
+}
+
+.dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin: 8px -8px -8px 0;
+}
+
+/* Hors ligne : les dernières données reçues restent affichées (service worker) */
+.offline-pill {
+    position: fixed;
+    left: 50%;
+    /* Au-dessus de la barre d'onglets flottante, sans masquer le titre */
+    bottom: calc(84px + env(safe-area-inset-bottom));
+    z-index: 9;
+    max-width: calc(100vw - 32px);
+    padding: 6px 14px;
+    transform: translateX(-50%);
+    border-radius: 999px;
+    background: var(--sofia-yellow);
+    color: var(--sofia-yellow-text);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
 .spinner {
     display: block;
     width: 40px;

@@ -1,6 +1,8 @@
 """Version web de l'app : page servie à la racine, fichiers sous /static.
 
 La page n'appelle que les endpoints de l'API déjà utilisés par les apps Android et iOS.
+C'est une PWA installable : manifeste (static/manifest.webmanifest), icônes et service worker
+(/sw.js) qui garde la page et les dernières données pour une consultation hors ligne.
 """
 
 from pathlib import Path
@@ -27,6 +29,15 @@ def index():
 @router.get("/privacy")
 def privacy():
     return FileResponse(STATIC_DIR / "privacy.html", headers=_NO_CACHE)
+
+
+@router.get("/sw.js")
+def service_worker():
+    """Service worker de la PWA, servi à la racine : sa portée (scope) couvre toute l'origine.
+
+    Sous /static/, il ne pourrait contrôler que /static/ et la page ne serait pas installable.
+    """
+    return FileResponse(STATIC_DIR / "sw.js", media_type="text/javascript", headers=_NO_CACHE)
 
 
 class _RevalidatedStaticFiles(StaticFiles):
