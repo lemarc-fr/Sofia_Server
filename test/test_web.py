@@ -51,7 +51,7 @@ def test_privacy_policy(client):
         ("/static/app.js", "text/javascript"),
         ("/static/chart.js", "text/javascript"),
         ("/static/sofia.css", "text/css"),
-        ("/static/icon.svg", "image/svg+xml"),
+        ("/static/favicon-64.png", "image/png"),
         ("/static/manifest.webmanifest", "application/manifest+json"),
         ("/static/pwa.js", "text/javascript"),
         ("/static/icon-192.png", "image/png"),

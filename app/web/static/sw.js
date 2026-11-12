@@ -4,7 +4,7 @@
 // Réseau d'abord, partout : en ligne, la page se comporte exactement comme sans service
 // worker (revalidation à chaque chargement). Le cache ne sert que si le réseau échoue.
 
-const VERSION = "1";
+const VERSION = "2";
 const SHELL_CACHE = `sofia-shell-v${VERSION}`;
 const DATA_CACHE = `sofia-data-v${VERSION}`;
 
@@ -18,7 +18,7 @@ const SHELL = [
     "/static/i18n.js",
     "/static/pwa.js",
     "/static/remit.js",
-    "/static/icon.svg",
+    "/static/favicon-64.png",
     "/static/icon-192.png",
     "/static/manifest.webmanifest",
 ];
