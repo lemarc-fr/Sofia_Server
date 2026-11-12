@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>Sofia</title>
-    <meta name="description" content="Production en direct du parc éolien offshore Sofia">
+    <meta name="description" content="Live generation of the Sofia offshore wind farm">
     <meta name="theme-color" content="#F5F7FA" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#0F1724" media="(prefers-color-scheme: dark)">
     <meta name="color-scheme" content="light dark">
@@ -23,11 +23,11 @@
 <div class="refresh-indicator" id="refresh-indicator" hidden><span class="spinner"></span></div>
 <div class="offline-pill label-medium" id="offline-pill" role="status" data-i18n="offline_notice" hidden></div>
 
-<!-- Onglet Graphique (GraphScreen.kt) -->
-<main class="view" id="view-graph" data-tab="graph">
+<!-- Onglet Graphique (GraphScreen.kt) : écran à hauteur fixe, le graphique prend la place restante -->
+<main class="view fit" id="view-graph" data-tab="graph">
     <div class="page-spinner"><span class="spinner"></span></div>
     <div class="page-content">
-        <header class="page-header">
+        <header class="page-header centered">
             <h1 class="headline-medium" data-i18n="title_graph"></h1>
             <div class="page-actions">
                 <button class="icon-button" type="button" data-action="install" data-i18n-label="install_action" hidden>
@@ -49,47 +49,47 @@
             <button class="filled-button" type="button" data-action="install" data-i18n="install_action" hidden></button>
         </section>
 
-        <div class="graph-layout">
-            <div class="graph-side">
-                <section class="card gauge-card">
-                    <div class="gauge">
-                        <canvas id="gauge" width="240" height="240" aria-hidden="true"></canvas>
-                        <div class="gauge-text" aria-live="polite">
-                            <div class="headline-small bold" id="gauge-value">0 MW</div>
-                            <div class="body-medium muted" id="gauge-capacity"></div>
-                            <div class="body-small muted" id="gauge-time"></div>
-                        </div>
+        <!-- ProductionGaugeCompactCard : jauge | part de l'éolien britannique -->
+        <section class="card gauge-card">
+            <div class="gauge-half">
+                <div class="gauge">
+                    <canvas id="gauge" width="140" height="140" aria-hidden="true"></canvas>
+                    <div class="gauge-text" aria-live="polite">
+                        <div class="headline-small bold" id="gauge-value">0 MW</div>
+                        <div class="label-small muted pre-line" id="gauge-time"></div>
                     </div>
-                </section>
-                <section class="card info-card" id="next-days"></section>
-                <section class="card info-card" id="gb-context"></section>
+                </div>
             </div>
-            <div class="graph-main">
-                <div class="chip-row" id="dataset-chips" role="group" data-no-swipe></div>
-                <section class="card chart-card">
-                    <h2 class="title-medium" data-i18n="chart_title"></h2>
-                    <div class="chip-row" id="window-chips" role="group" data-no-swipe></div>
-                    <div class="chart" id="chart" data-no-swipe>
-                        <div class="chart-units"><span data-unit-left></span><span data-unit-right></span></div>
-                        <canvas tabindex="0" role="img"></canvas>
-                        <div class="chart-tooltip" hidden></div>
-                    </div>
-                    <div class="chart-empty" id="chart-empty" hidden>
-                        <svg class="chart-empty-art" viewBox="0 0 300 200" preserveAspectRatio="none" aria-hidden="true">
-                            <path class="grid" d="M0 40H300M0 80H300M0 120H300M0 160H300"/>
-                            <path class="ghost" d="M0 140C75 60 135 180 195 100C240 50 270 80 300 40"/>
-                        </svg>
-                        <div class="chart-empty-message">
-                            <div class="title-medium" data-i18n="chart_empty_title"></div>
-                            <div class="body-small muted" data-i18n="chart_empty_message"></div>
-                        </div>
-                    </div>
-                    <p class="chart-hint body-small muted" data-i18n="chart_hint"></p>
-                </section>
+            <div class="gauge-divider" aria-hidden="true"></div>
+            <div class="gauge-half gb-share">
+                <div class="headline-small bold" id="gb-share-value">—</div>
+                <div class="body-small muted" data-i18n="gb_share_subtitle"></div>
             </div>
-        </div>
-        <footer class="page-footer body-small muted" data-footer></footer>
+        </section>
+
+        <!-- GraphChartCard : jeux de données, fenêtres, graphique -->
+        <section class="card chart-card">
+            <div class="chip-row fill" id="dataset-chips" role="group" data-no-swipe></div>
+            <div class="chip-row centered" id="window-chips" role="group" data-no-swipe></div>
+            <div class="chart" id="chart" data-no-swipe>
+                <div class="chart-units"><span data-unit-left></span><span data-unit-right></span></div>
+                <canvas tabindex="0" role="img"></canvas>
+                <div class="chart-tooltip" hidden></div>
+            </div>
+            <div class="chart-empty" id="chart-empty" hidden>
+                <svg class="chart-empty-art" viewBox="0 0 300 200" preserveAspectRatio="none" aria-hidden="true">
+                    <path class="grid" d="M0 40H300M0 80H300M0 120H300M0 160H300"/>
+                    <path class="ghost" d="M0 140C75 60 135 180 195 100C240 50 270 80 300 40"/>
+                </svg>
+                <div class="chart-empty-message">
+                    <div class="title-medium" data-i18n="chart_empty_title"></div>
+                    <div class="body-small muted" data-i18n="chart_empty_message"></div>
+                </div>
+            </div>
+            <p class="body-small muted" id="chart-subtitle" data-i18n="chart_subtitle" hidden></p>
+        </section>
     </div>
+    <footer class="page-footer body-small muted" data-footer></footer>
 </main>
 
 <!-- Onglet Alertes (RemitScreen.kt) -->
@@ -144,6 +144,6 @@
     </div>
 </dialog>
 
-<noscript><p class="noscript">JavaScript est nécessaire pour afficher la production de Sofia. API : <a href="/docs">/docs</a></p></noscript>
+<noscript><p class="noscript">JavaScript is required to show the wind farm generation. API: <a href="/docs">/docs</a></p></noscript>
 </body>
 </html>

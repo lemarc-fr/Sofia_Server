@@ -1,8 +1,10 @@
 // Graphique à deux axes (ProductionChartContent.kt) : toutes les données sont tracées, la fenêtre
 // de temps ne règle que le zoom, calé sur la fin des données. Glisser pour se déplacer, pincer ou
 // Ctrl + molette pour zoomer, double-clic pour revenir à la fenêtre choisie.
+// Heures en heure de Paris suivies de « CET », comme l'app Android. Chaque axe vertical a sa propre
+// échelle, calculée sur ses séries (comme Vico) ; les graduations horizontales suivent l'axe de gauche.
 
-import { alertDate, clock, dayMonth, monthYear, weekday } from "./i18n.js";
+import { fromParisWall, parisDateTime, parisFormats, parisWall } from "./i18n.js";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -35,10 +37,30 @@ function niceStep(raw) {
     return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * exp;
 }
 
-function niceScale(lo, hi, maxTicks) {
+/**
+ * Échelle « ronde » couvrant [lo, hi] en 2 à `maxTicks` intervalles. Parmi les pas possibles, garde
+ * celui qui laisse le moins de place vide : 110 km/h donne 0–125 et non 0–200, qui écrasait la courbe.
+ */
+export function niceScale(lo, hi, maxTicks) {
     if (!(hi > lo)) hi = lo + 1;
-    const step = niceStep((hi - lo) / maxTicks);
-    return { lo: Math.floor(lo / step) * step, hi: Math.ceil(hi / step) * step, step };
+    let best = null;
+    for (let n = 2; n <= Math.max(2, maxTicks); n++) {
+        const step = niceStep((hi - lo) / n);
+        const scale = { lo: Math.floor(lo / step) * step, hi: Math.ceil(hi / step) * step, step };
+        const intervals = Math.round((scale.hi - scale.lo) / step);
+        if (intervals > maxTicks) continue;
+        // À étendue égale, plus de graduations
+        if (!best || scale.hi - scale.lo < best.hi - best.lo - 1e-9 || (Math.abs(scale.hi - scale.lo - (best.hi - best.lo)) < 1e-9 && step < best.step)) {
+            best = scale;
+        }
+    }
+    return best ?? { lo, hi, step: hi - lo };
+}
+
+/** Valeurs des graduations d'une échelle. */
+function scaleTicks(scale) {
+    const n = Math.round((scale.hi - scale.lo) / scale.step);
+    return Array.from({ length: n + 1 }, (_, i) => scale.lo + i * scale.step);
 }
 
 // Pas de l'axe du temps, alignés sur l'heure locale.
@@ -51,9 +73,9 @@ const TIME_STEPS = [
     { ms: 6 * HOUR, kind: "hour", n: 6 },
     { ms: 12 * HOUR, kind: "hour", n: 12 },
     { ms: DAY, kind: "day", keep: () => true },
-    { ms: 2 * DAY, kind: "day", keep: (d) => d.getDate() % 2 === 1 && d.getDate() !== 31 },
-    { ms: 7 * DAY, kind: "day", keep: (d) => d.getDay() === 1 },
-    { ms: 15 * DAY, kind: "day", keep: (d) => d.getDate() === 1 || d.getDate() === 15 },
+    { ms: 2 * DAY, kind: "day", keep: (d) => d.getUTCDate() % 2 === 1 && d.getUTCDate() !== 31 },
+    { ms: 7 * DAY, kind: "day", keep: (d) => d.getUTCDay() === 1 },
+    { ms: 15 * DAY, kind: "day", keep: (d) => d.getUTCDate() === 1 || d.getUTCDate() === 15 },
     { ms: 30 * DAY, kind: "month", n: 1 },
     { ms: 61 * DAY, kind: "month", n: 2 },
     { ms: 91 * DAY, kind: "month", n: 3 },
@@ -61,47 +83,51 @@ const TIME_STEPS = [
     { ms: 365 * DAY, kind: "month", n: 12 },
 ];
 
+/** Graduations alignées sur l'heure de Paris (minuit, heures rondes, 1er du mois…). */
 function timeTicks(start, end, step) {
     const ticks = [];
-    const d = new Date(start);
-    d.setSeconds(0, 0);
+    const push = (wall) => {
+        const time = fromParisWall(wall.getTime());
+        if (time >= start && time <= end) ticks.push(time);
+        return time;
+    };
+    const d = parisWall(start);
+    d.setUTCSeconds(0, 0);
     if (step.kind === "minute" || step.kind === "hour") {
-        if (step.kind === "minute") d.setMinutes(Math.floor(d.getMinutes() / step.n) * step.n);
-        else d.setHours(Math.floor(d.getHours() / step.n) * step.n, 0);
-        while (d.getTime() <= end && ticks.length < 500) {
-            if (d.getTime() >= start) ticks.push(d.getTime());
-            if (step.kind === "minute") d.setMinutes(d.getMinutes() + step.n);
-            else d.setHours(d.getHours() + step.n);
+        if (step.kind === "minute") d.setUTCMinutes(Math.floor(d.getUTCMinutes() / step.n) * step.n);
+        else d.setUTCHours(Math.floor(d.getUTCHours() / step.n) * step.n, 0);
+        while (push(d) <= end && ticks.length < 500) {
+            if (step.kind === "minute") d.setUTCMinutes(d.getUTCMinutes() + step.n);
+            else d.setUTCHours(d.getUTCHours() + step.n);
         }
     } else if (step.kind === "day") {
-        d.setHours(0, 0, 0, 0);
-        while (d.getTime() <= end && ticks.length < 500) {
-            if (d.getTime() >= start && step.keep(d)) ticks.push(d.getTime());
-            d.setDate(d.getDate() + 1);
+        d.setUTCHours(0, 0, 0, 0);
+        while (ticks.length < 500) {
+            const time = fromParisWall(d.getTime());
+            if (time > end) break;
+            if (time >= start && step.keep(d)) ticks.push(time);
+            d.setUTCDate(d.getUTCDate() + 1);
         }
     } else {
-        d.setHours(0, 0, 0, 0);
-        d.setDate(1);
-        d.setMonth(Math.floor(d.getMonth() / step.n) * step.n);
-        while (d.getTime() <= end && ticks.length < 500) {
-            if (d.getTime() >= start) ticks.push(d.getTime());
-            d.setMonth(d.getMonth() + step.n);
-        }
+        d.setUTCHours(0, 0, 0, 0);
+        d.setUTCDate(1);
+        d.setUTCMonth(Math.floor(d.getUTCMonth() / step.n) * step.n);
+        while (push(d) <= end && ticks.length < 500) d.setUTCMonth(d.getUTCMonth() + step.n);
     }
     return ticks;
 }
 
 /**
- * Format de l'axe X d'après la durée réellement visible (AxisTimeFormat) : il suit le zoom.
- * Les dates s'ajoutent aux heures quand la vue ne porte pas sur les 3 derniers jours.
+ * Format de l'axe X d'après la durée réellement visible (AxisTimeFormat de ProductionChartContent.kt),
+ * il suit donc le zoom : ≤ 12 h « HH:mm », ≤ 3 jours récents « EEE HH:mm », ≤ 6 jours
+ * « dd/MM HH:00 », au-delà « dd/MM ». Les formats avec l'heure finissent par « CET ».
  */
-function timeFormat(span, start, dataEnd, step) {
-    if (step.ms < DAY) {
-        if (span <= 12 * HOUR) return clock;
-        const recent = start >= dataEnd - 3 * DAY - span * 0.05;
-        return recent && span <= 3 * DAY ? (ms) => `${weekday(ms)} ${clock(ms)}` : (ms) => `${dayMonth(ms)} ${clock(ms)}`;
-    }
-    return span <= 365 * DAY ? dayMonth : monthYear;
+function timeFormat(span, start, dataEnd) {
+    if (span <= 12 * HOUR) return { format: parisFormats.hours, showsTime: true };
+    const recent = start >= dataEnd - 3 * DAY - span * 0.05;
+    if (span <= 3 * DAY && recent) return { format: parisFormats.dayHours, showsTime: true };
+    if (span <= 6 * DAY) return { format: parisFormats.datesWithHours, showsTime: true };
+    return { format: parisFormats.dates, showsTime: false };
 }
 
 function cssVar(style, name) {
@@ -246,20 +272,22 @@ export class TimeChart {
         return values.length ? { lo: Math.min(...values), hi: Math.max(...values) } : null;
     }
 
-    /** Échelles : MW à gauche ; à droite, autre unité avec les mêmes graduations. */
-    scales(plotHeight) {
-        const maxTicks = Math.max(2, Math.min(6, Math.floor(plotHeight / 56)));
-        const range = this.visibleRange(this.left) ?? this.fullRange(this.left) ?? { lo: 0, hi: 1 };
-        const allowNegative = this.left.some((s) => s.allowNegative);
-        const left = niceScale(allowNegative ? Math.min(0, range.lo) : 0, Math.max(range.hi, 0), maxTicks);
-        if (!this.right.length) return { left, right: null };
+    /** Échelle d'un axe, sur les valeurs visibles de ses séries (0 en bas, sauf valeurs négatives). */
+    axisScale(seriesList, maxTicks) {
+        const range = this.visibleRange(seriesList) ?? this.fullRange(seriesList) ?? { lo: 0, hi: 1 };
+        const allowNegative = seriesList.some((s) => s.allowNegative);
+        const hi = Math.max(range.hi, 0);
+        // Une valeur négative infime (autoconsommation au compteur, −0,01 MW) ne descend pas l'axe
+        const lo = allowNegative && range.lo < -0.02 * hi ? range.lo : 0;
+        return niceScale(lo, hi, maxTicks);
+    }
 
-        const intervals = Math.round((left.hi - left.lo) / left.step);
-        const below = Math.round(-left.lo / left.step);
-        const rRange = this.visibleRange(this.right) ?? this.fullRange(this.right) ?? { lo: 0, hi: 1 };
-        const rStep = niceStep(Math.max(rRange.hi, 1e-9) / Math.max(1, intervals - below));
-        const rightLo = -below * rStep;
-        return { left, right: { lo: rightLo, hi: rightLo + intervals * rStep, step: rStep } };
+    /** Échelles : MW à gauche ; à droite, l'autre unité (vent) avec sa propre échelle. */
+    scales(plotHeight) {
+        const maxTicks = Math.max(2, Math.min(6, Math.floor(plotHeight / 48)));
+        const left = this.axisScale(this.left, maxTicks);
+        const right = this.right.length ? this.axisScale(this.right, maxTicks) : null;
+        return { left, right };
     }
 
     // ── Dessin ───────────────────────────────────────────────────────────────
@@ -281,10 +309,9 @@ export class TimeChart {
         const bottom = this.height - 26;
         const sc = this.scales(bottom - top);
         const fmtValue = (v) => String(Math.round(v));
-        const intervals = Math.round((sc.left.hi - sc.left.lo) / sc.left.step);
-        const leftTicks = Array.from({ length: intervals + 1 }, (_, i) => sc.left.lo + i * sc.left.step);
+        const leftTicks = scaleTicks(sc.left);
         const leftWidth = Math.max(...leftTicks.map((v) => ctx.measureText(fmtValue(v)).width));
-        const rightTicks = sc.right ? leftTicks.map((_, i) => sc.right.lo + i * sc.right.step) : [];
+        const rightTicks = sc.right ? scaleTicks(sc.right) : [];
         const rightWidth = rightTicks.length ? Math.max(...rightTicks.map((v) => ctx.measureText(fmtValue(v)).width)) : 0;
         const plotLeft = Math.ceil(leftWidth) + 10;
         const plotRight = this.width - (sc.right ? Math.ceil(rightWidth) + 10 : 8);
@@ -300,7 +327,7 @@ export class TimeChart {
         ctx.lineWidth = 1;
         ctx.setLineDash([4, 4]);
         ctx.fillStyle = labelColor;
-        leftTicks.forEach((v, i) => {
+        leftTicks.forEach((v) => {
             const y = Math.round(yLeft(v)) + 0.5;
             ctx.beginPath();
             ctx.moveTo(plotLeft, y);
@@ -308,25 +335,19 @@ export class TimeChart {
             ctx.stroke();
             ctx.textAlign = "right";
             ctx.fillText(fmtValue(v), plotLeft - 6, y);
-            if (sc.right) {
-                ctx.textAlign = "left";
-                ctx.fillText(fmtValue(rightTicks[i]), plotRight + 6, y);
-            }
         });
+        // Axe de droite : ses propres graduations, sans lignes (celles de gauche suffisent)
+        ctx.textAlign = "left";
+        for (const v of rightTicks) ctx.fillText(fmtValue(v), plotRight + 6, Math.round(yRight(v)) + 0.5);
 
         // Axe du temps
         const span = this.view.end - this.view.start;
         const pxPerMs = (plotRight - plotLeft) / span;
-        let step = TIME_STEPS[TIME_STEPS.length - 1];
-        let format = timeFormat(span, this.view.start, this.bounds.end, step);
-        for (const candidate of TIME_STEPS) {
-            const f = timeFormat(span, this.view.start, this.bounds.end, candidate);
-            if (candidate.ms * pxPerMs >= ctx.measureText(f(this.view.end)).width + 24) {
-                step = candidate;
-                format = f;
-                break;
-            }
-        }
+        const { format, showsTime } = timeFormat(span, this.view.start, this.bounds.end);
+        const labelWidth = ctx.measureText(format(this.view.end)).width + 24;
+        // Les dates seules ne se graduent pas plus finement que le jour
+        const steps = TIME_STEPS.filter((candidate) => showsTime || candidate.ms >= DAY);
+        const step = steps.find((candidate) => candidate.ms * pxPerMs >= labelWidth) ?? steps[steps.length - 1];
         ctx.textAlign = "center";
         ctx.textBaseline = "top";
         for (const tick of timeTicks(this.view.start, this.view.end, step)) {
@@ -460,7 +481,7 @@ export class TimeChart {
         this.tooltip.replaceChildren();
         const head = document.createElement("div");
         head.className = "chart-tooltip-time";
-        head.textContent = alertDate(anchor.time);
+        head.textContent = parisDateTime(anchor.time);
         this.tooltip.append(head);
         for (const { s, value } of rows) {
             const row = document.createElement("div");

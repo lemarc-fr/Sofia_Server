@@ -1,7 +1,6 @@
-// Jauge de production (ProductionGaugeCard.kt) : arc de 270°, dégradé cyan → bleu → indigo.
+// Jauge de production (ProductionGaugeCompactCard, ProductionGaugeCard.kt) : arc de 270°,
+// dégradé cyan → bleu → indigo.
 
-const SIZE = 240;
-const STROKE = 24;
 const START = (135 * Math.PI) / 180;
 const SWEEP = (270 * Math.PI) / 180;
 const DURATION_MS = 600;
@@ -16,8 +15,10 @@ function withAlpha(hex, alpha) {
 
 export class Gauge {
     /** @param onFrame appelé à chaque image avec la valeur animée (texte au centre) */
-    constructor(canvas, onFrame) {
+    constructor(canvas, onFrame, { size = 140, stroke = 12 } = {}) {
         this.canvas = canvas;
+        this.size = size;
+        this.stroke = stroke;
         this.onFrame = onFrame;
         this.progress = 0;
         this.value = 0;
@@ -48,6 +49,8 @@ export class Gauge {
     draw() {
         const dpr = window.devicePixelRatio || 1;
         const canvas = this.canvas;
+        const SIZE = this.size;
+        const STROKE = this.stroke;
         if (canvas.width !== SIZE * dpr) {
             canvas.width = SIZE * dpr;
             canvas.height = SIZE * dpr;

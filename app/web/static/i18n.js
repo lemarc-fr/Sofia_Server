@@ -1,4 +1,5 @@
-// Textes de l'app (res/values/strings.xml et res/values-fr/strings.xml), langue du navigateur.
+// Textes de l'app (res/values/strings.xml) : en anglais seulement, comme les apps Android et iOS.
+// Les dates suivent la langue du navigateur.
 
 const STRINGS = {
     en: {
@@ -14,31 +15,24 @@ const STRINGS = {
         title_graph: "Sofia Generation",
         mw_value: "{0} MW",
         gauge_capacity: "{0}% of {1} MW",
-        gauge_data_timestamp: "Data from {0}",
-        gauge_data_today: "Data from today, {0}",
-        chart_title: "Chart",
+        gauge_data_timestamp: "Power committed\n{0}",
+        timestamp_today: "today at {0}",
+        chart_subtitle: "Actual generation is reported with 7 days delay.",
         chart_hint: "Drag to move · Ctrl + wheel or pinch to zoom · Double-click to reset",
-        dataset_weather: "Weather",
+        dataset_weather: "Wind speed",
         dataset_pn: "Committed",
-        dataset_b1610: "Actual production",
+        dataset_b1610: "Actual",
         error_unable_to_refresh_data: "Unable to refresh data.",
         chart_empty_title: "No data",
         chart_empty_message: "Nothing to display for this period",
 
-        time_window_6h: "6h",
         time_window_24h: "24h",
-        time_window_48h: "48h",
-        time_window_7d: "7d",
+        time_window_7d: "1w",
         time_window_1m: "1m",
-        time_window_3m: "3m",
+        time_window_6m: "6m",
         time_window_all: "All",
 
-        next_days_title: "Next 14 days",
-        next_days_subtitle: "Planned availability",
-        next_days_empty: "No forecast yet.",
-        next_days_label: "{0} · {1} MW",
-        gb_context_title: "GB context",
-        gb_share_label: "Sofia share in GB wind production",
+        gb_share_subtitle: "of the UK committed wind power generation",
         gb_empty: "No data yet.",
 
         remit_last_update: "Updated at {0}",
@@ -84,94 +78,11 @@ const STRINGS = {
         footer_sources: "Contains BMRS data © Elexon Limited. Weather data by Open-Meteo.com.",
         footer_api: "API",
     },
-    fr: {
-        app_name: "Parc éolien Sofia",
-        description: "Production en direct du parc éolien offshore Sofia",
-        tab_graph: "Graphique",
-        tab_remit: "Alertes",
-        action_back: "Retour",
-        action_refresh: "Actualiser",
-        dismiss_error: "Fermer l'erreur",
-        loading: "Chargement…",
-
-        title_graph: "Puissance délivrée par Sofia",
-        mw_value: "{0} MW",
-        gauge_capacity: "{0} % de {1} MW",
-        gauge_data_timestamp: "Donnée du {0}",
-        gauge_data_today: "Donnée d'aujourd'hui, {0}",
-        chart_title: "Courbe",
-        chart_hint: "Glisser pour se déplacer · Ctrl + molette ou pincer pour zoomer · Double-clic pour revenir",
-        dataset_weather: "Météo",
-        dataset_pn: "Engagée",
-        dataset_b1610: "Production réelle",
-        error_unable_to_refresh_data: "Impossible d'actualiser les données.",
-        chart_empty_title: "Aucune donnée",
-        chart_empty_message: "Rien à afficher sur cette période",
-
-        time_window_6h: "6h",
-        time_window_24h: "24h",
-        time_window_48h: "48h",
-        time_window_7d: "7j",
-        time_window_1m: "1 mois",
-        time_window_3m: "3 mois",
-        time_window_all: "Tout",
-
-        next_days_title: "14 prochains jours",
-        next_days_subtitle: "Disponibilité prévue",
-        next_days_empty: "Pas encore de prévision.",
-        next_days_label: "{0} · {1} MW",
-        gb_context_title: "Contexte Grande-Bretagne",
-        gb_share_label: "Part de Sofia dans l'énergie éolienne du Royaume-Uni",
-        gb_empty: "Pas encore de données.",
-
-        remit_last_update: "Mis à jour à {0}",
-        remit_no_alerts: "Aucune alerte en cours",
-        remit_available_now: "Disponible maintenant",
-        remit_out_of: "sur {0} MW",
-        error_unable_to_refresh_remit: "Impossible d'actualiser les alertes.",
-        remit_detail_available: "Capacité",
-        remit_detail_start: "Début",
-        remit_detail_end: "Fin",
-        remit_detail_related_info: "Informations complémentaires",
-        remit_section_current: "En cours",
-        remit_section_upcoming: "À venir",
-        remit_type_planned: "Planifié",
-        remit_type_unplanned: "Imprévu",
-        remit_all_units: "Toutes les unités",
-        remit_unit: "Unité {0}",
-        remit_available_of: "{0} / {1} MW disponibles",
-        remit_available: "{0} MW disponibles",
-        remit_available_unknown: "Capacité disponible inconnue",
-        remit_until: "jusqu'au {0}",
-        remit_no_end: "sans date de fin",
-        remit_starts: "début {0}",
-        remit_profile_caption: "Capacité disponible au fil du temps",
-        remit_profile_now: "maintenant",
-        remit_profile_normal: "Normale {0} MW",
-        remit_in_hours: { one: "dans {0} h", other: "dans {0} h" },
-        remit_in_days: { one: "dans {0} jour", other: "dans {0} jours" },
-        remit_not_found: "Cette alerte n'est plus active.",
-
-        install_action: "Installer",
-        install_title: "Installer l'application",
-        install_message: "Ajoutez Sofia à votre écran d'accueil : plein écran, et les dernières données restent consultables hors ligne.",
-        install_later: "Plus tard",
-        install_ios_title: "Installer sur iPhone ou iPad",
-        install_ios_step_share: "Touchez le bouton Partager dans la barre du navigateur.",
-        install_ios_step_add: "Choisissez « Sur l'écran d'accueil ».",
-        install_ios_step_confirm: "Touchez « Ajouter » : Sofia apparaît avec vos autres apps.",
-        install_ios_close: "Fermer",
-        offline_notice: "Hors ligne · dernières données reçues",
-
-        footer_disclaimer: "Projet privé, sans lien avec aucune entreprise.",
-        footer_sources: "Contient des données BMRS © Elexon Limited. Météo : Open-Meteo.com.",
-        footer_api: "API",
-    },
 };
 
 const preferred = (navigator.languages && navigator.languages[0]) || navigator.language || "en";
-export const LANG = preferred.toLowerCase().startsWith("fr") ? "fr" : "en";
-export const LOCALE = LANG === "fr" ? "fr-FR" : preferred;
+export const LANG = "en";
+export const LOCALE = preferred;
 
 const pluralRules = new Intl.PluralRules(LOCALE);
 
@@ -181,13 +92,13 @@ function fill(template, args) {
 
 /** Texte traduit ; {0}, {1}… remplacés par les arguments. */
 export function t(key, ...args) {
-    const value = STRINGS[LANG][key] ?? STRINGS.en[key] ?? key;
+    const value = STRINGS.en[key] ?? key;
     return fill(typeof value === "string" ? value : value.other, args);
 }
 
 /** Pluriel (`plurals` Android) : t("remit_in_days", n) choisit one / other. */
 export function tPlural(key, count) {
-    const forms = STRINGS[LANG][key];
+    const forms = STRINGS.en[key];
     return fill(forms[pluralRules.select(count)] ?? forms.other, [count]);
 }
 
@@ -247,4 +158,84 @@ const percentFormat = new Intl.NumberFormat(LOCALE, { minimumFractionDigits: 1, 
 /** "12,3 %" / "12.3 %" */
 export function percent1(value) {
     return `${percentFormat.format(value)} %`;
+}
+
+// ── Heure de Paris (graphique et jauge, comme l'app Android) ─────────────────
+//
+// L'app affiche l'heure de Paris suivie de « CET », quel que soit le fuseau de l'appareil.
+// Comme sur Android, « CET » est écrit en dur, y compris en heure d'été (CEST).
+
+export const PARIS_LABEL = "CET";
+const parisParts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Paris",
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+});
+
+/** Écart de Paris sur UTC à l'instant `ms`, en millisecondes. */
+function parisOffset(ms) {
+    const p = Object.fromEntries(parisParts.formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
+    const wall = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second);
+    return wall - Math.floor(ms / 1000) * 1000;
+}
+
+/** Date dont les champs UTC (getUTCHours…) sont l'heure murale de Paris à l'instant `ms`. */
+export function parisWall(ms) {
+    return new Date(ms + parisOffset(ms));
+}
+
+/** Instant correspondant à une heure murale de Paris (champs UTC de `wallMs`). */
+export function fromParisWall(wallMs) {
+    const guess = wallMs - parisOffset(wallMs);
+    return wallMs - parisOffset(guess);
+}
+
+const weekdayShortUtc = new Intl.DateTimeFormat(LOCALE, { weekday: "short", timeZone: "UTC" });
+const monthShortUtc = new Intl.DateTimeFormat(LOCALE, { month: "short", timeZone: "UTC" });
+
+/** Formats de l'axe X (AxisTimeFormat de ProductionChartContent.kt), en heure de Paris. */
+export const parisFormats = {
+    /** « HH:mm CET » */
+    hours: (ms) => {
+        const d = parisWall(ms);
+        return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())} ${PARIS_LABEL}`;
+    },
+    /** « EEE HH:mm CET » */
+    dayHours: (ms) => {
+        const d = parisWall(ms);
+        return `${weekdayShortUtc.format(d)} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())} ${PARIS_LABEL}`;
+    },
+    /** « dd/MM HH:00 CET » */
+    datesWithHours: (ms) => {
+        const d = parisWall(ms);
+        return `${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)} ${pad(d.getUTCHours())}:00 ${PARIS_LABEL}`;
+    },
+    /** « dd/MM » */
+    dates: (ms) => {
+        const d = parisWall(ms);
+        return `${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)}`;
+    },
+};
+
+/** « Wed 22 Oct 18:00 CET » (infobulle du graphique). */
+export function parisDateTime(ms) {
+    const d = parisWall(ms);
+    return `${weekdayShortUtc.format(d)} ${d.getUTCDate()} ${monthShortUtc.format(d)} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())} ${PARIS_LABEL}`;
+}
+
+/** Jauge : « today at 2 PM CET » si la donnée date d'aujourd'hui (à Paris), sinon « 17/10 14:30 CET ». */
+export function gaugeTimestamp(ms) {
+    if (ms == null) return "—";
+    const d = parisWall(ms);
+    const today = parisWall(Date.now());
+    if (d.getUTCFullYear() === today.getUTCFullYear() && d.getUTCMonth() === today.getUTCMonth() && d.getUTCDate() === today.getUTCDate()) {
+        const h = d.getUTCHours();
+        return t("timestamp_today", `${h % 12 === 0 ? 12 : h % 12} ${h < 12 ? "AM" : "PM"} ${PARIS_LABEL}`);
+    }
+    return `${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())} ${PARIS_LABEL}`;
 }

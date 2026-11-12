@@ -110,6 +110,7 @@ button {
 .body-small { font-size: 12px; line-height: 16px; letter-spacing: 0.4px; }
 .label-large { font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px; }
 .label-medium { font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: 0.5px; }
+.label-small { font-size: 11px; line-height: 16px; font-weight: 500; letter-spacing: 0.5px; }
 .bold { font-weight: 700; }
 .semibold { font-weight: 600; }
 .medium { font-weight: 500; }
@@ -125,10 +126,12 @@ button {
 
 /* ── Pages ─────────────────────────────────────────────────────────────── */
 
+/* Place sous le contenu pour la barre d'onglets flottante (TabBarSpace = 48 dp) */
 .view {
+    --tab-bar-space: calc(48px + env(safe-area-inset-bottom));
     max-width: 1180px;
     margin: 0 auto;
-    padding: 16px max(16px, env(safe-area-inset-right)) calc(104px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    padding: 16px max(16px, env(safe-area-inset-right)) calc(16px + var(--tab-bar-space)) max(16px, env(safe-area-inset-left));
 }
 
 .view.narrow {
@@ -181,6 +184,24 @@ button {
 #view-alerts .page-header {
     padding: 8px 4px;
     margin-bottom: 12px;
+}
+
+/* TitleBanner.kt : titre centré ; les boutons du web (installer, actualiser) à droite */
+.page-header.centered {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 8px;
+    padding: 8px 0;
+}
+
+.page-header.centered h1 {
+    grid-column: 2;
+    text-align: center;
+}
+
+.page-header.centered .page-actions {
+    grid-column: 3;
+    justify-self: end;
 }
 
 .error-slot:not(:empty) {
@@ -343,7 +364,7 @@ button {
     position: fixed;
     left: 50%;
     /* Au-dessus de la barre d'onglets flottante, sans masquer le titre */
-    bottom: calc(84px + env(safe-area-inset-bottom));
+    bottom: calc(52px + env(safe-area-inset-bottom));
     z-index: 9;
     max-width: calc(100vw - 32px);
     padding: 6px 14px;
@@ -475,41 +496,72 @@ button {
     border-radius: 2px;
 }
 
-/* ── Onglet Graphique ──────────────────────────────────────────────────── */
+/* ── Onglet Graphique (GraphScreen.kt) ─────────────────────────────────── */
 
-.graph-layout {
+/*
+ * Écran à hauteur fixe : titre, jauge, puis la carte du graphique qui prend toute la place
+ * restante. Il ne défile que si la hauteur utile descend sous 620 px (MinScreenHeight).
+ */
+.view.fit {
+    max-width: 960px;
+}
+
+.view.fit .page-content {
     display: flex;
     flex-direction: column;
     gap: 16px;
+    height: max(calc(100dvh - 32px - var(--tab-bar-space)), 620px);
 }
 
-/* Sur mobile, un seul fil de cartes dans l'ordre de l'app */
-.graph-side,
-.graph-main {
-    display: contents;
+.view.fit .page-header,
+.view.fit .error-slot,
+.view.fit .install-banner {
+    margin-bottom: 0;
 }
 
-.gauge-card { order: 1; }
-#dataset-chips { order: 2; }
-.chart-card { order: 3; }
-#next-days { order: 4; }
-#gb-context { order: 5; }
+.view.fit .error-slot:empty {
+    display: none;
+}
 
+/* Mentions (attribution Elexon / Open-Meteo) sous l'écran : visibles en faisant défiler, jamais
+   sous la barre d'onglets */
+.view.fit .page-footer {
+    margin-top: calc(32px + var(--tab-bar-space));
+}
+
+/* ProductionGaugeCompactCard : jauge | part de l'éolien britannique, deux moitiés égales */
 .gauge-card {
-    display: grid;
-    place-items: center;
-    padding: 20px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 16px;
+}
+
+.gauge-half {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+}
+
+.gauge-divider {
+    align-self: stretch;
+    width: 1px;
+    margin: 12px 0;
+    background: var(--outline-variant);
 }
 
 .gauge {
     position: relative;
-    width: 240px;
-    height: 240px;
+    width: 140px;
+    height: 140px;
 }
 
 .gauge canvas {
-    width: 240px;
-    height: 240px;
+    width: 140px;
+    height: 140px;
 }
 
 .gauge-text {
@@ -522,30 +574,48 @@ button {
     text-align: center;
 }
 
-.gauge-text > :first-child {
-    margin-bottom: 8px;
+.gauge-text .headline-small,
+.gb-share .headline-small {
+    white-space: nowrap;
 }
 
-.gauge-text > :last-child {
-    margin-top: 4px;
-}
-
-.chart-card,
-.info-card {
+/* GraphChartCard */
+.chart-card {
     display: flex;
     flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    gap: 4px;
 }
 
-.chart-card {
-    gap: 16px;
+/* Jeux de données : largeur naturelle + reste réparti, toute la largeur ; défile si ça ne tient pas */
+.chip-row.fill > .chip {
+    flex: 1 0 auto;
+    justify-content: center;
 }
 
-.info-card {
-    gap: 8px;
+/* Fenêtres de temps centrées */
+.chip-row.centered {
+    justify-content: safe center;
 }
 
+.chip-row.centered > .chip {
+    min-width: 48px;
+    justify-content: center;
+}
+
+/* Le graphique prend la hauteur restante de la carte */
 .chart {
     position: relative;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 200px;
+}
+
+.chart canvas {
+    flex: 1;
+    min-height: 0;
 }
 
 .chart-units {
@@ -559,7 +629,7 @@ button {
 .chart canvas {
     display: block;
     width: 100%;
-    height: 280px;
+    height: 100%;
     touch-action: pan-y;
     cursor: grab;
     user-select: none;
@@ -617,7 +687,8 @@ button {
     position: relative;
     display: grid;
     place-items: center;
-    height: 280px;
+    flex: 1;
+    min-height: 200px;
     border-radius: 16px;
     background: var(--surface-container-low);
 }
@@ -657,56 +728,6 @@ button {
     text-align: center;
 }
 
-.chart-hint {
-    margin-top: -8px;
-}
-
-@media (hover: none) {
-    .chart-hint {
-        display: none;
-    }
-}
-
-/* NextDaysCard */
-.bars {
-    display: flex;
-    align-items: flex-end;
-    gap: 2px;
-    height: 44px;
-}
-
-.bar {
-    flex: 1;
-    min-width: 0;
-    border-radius: 2px;
-}
-
-.bar-labels {
-    display: flex;
-    justify-content: space-between;
-    gap: 8px;
-}
-
-@media (min-width: 1000px) {
-    .graph-layout {
-        display: grid;
-        grid-template-columns: 360px minmax(0, 1fr);
-        align-items: start;
-    }
-
-    .graph-side,
-    .graph-main {
-        display: flex;
-        flex-direction: column;
-        gap: 16px;
-        min-width: 0;
-    }
-
-    .chart canvas,
-    .chart-empty {
-        height: 420px;
-    }
-}
 
 /* ── Onglet Alertes ────────────────────────────────────────────────────── */
 
@@ -910,15 +931,15 @@ button {
 .tab-bar {
     position: fixed;
     left: 50%;
-    bottom: calc(12px + env(safe-area-inset-bottom));
+    bottom: calc(4px + env(safe-area-inset-bottom));
     z-index: 10;
     transform: translateX(-50%);
 }
 
 .tab-bar-pill {
     display: flex;
-    gap: 4px;
-    padding: 6px;
+    gap: 2px;
+    padding: 3px;
     border: 0.5px solid color-mix(in srgb, var(--on-surface) 10%, transparent);
     border-radius: 999px;
     background: color-mix(in srgb, var(--surface-container-high) 88%, transparent);
@@ -930,24 +951,24 @@ button {
 .tab {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 12px 20px;
+    gap: 6px;
+    padding: 6px 14px;
     border: 0;
     border-radius: 999px;
     background: transparent;
     color: var(--on-surface-variant);
-    font-size: 14px;
-    line-height: 20px;
+    font-size: 12px;
+    line-height: 16px;
     font-weight: 500;
-    letter-spacing: 0.1px;
+    letter-spacing: 0.5px;
     white-space: nowrap;
     cursor: pointer;
     transition: background-color 0.2s, color 0.2s;
 }
 
 .tab svg {
-    width: 22px;
-    height: 22px;
+    width: 18px;
+    height: 18px;
     fill: currentColor;
 }
 

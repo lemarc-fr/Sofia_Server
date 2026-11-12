@@ -5,7 +5,7 @@ import * as api from "./api.js";
 import { TimeChart, lowerBound } from "./chart.js";
 import { Gauge } from "./gauge.js";
 import { initPwa } from "./pwa.js";
-import { LANG, alertDate, clock, dayMonth, dayMonthShort, int, isSameLocalDay, percent1, t, tPlural } from "./i18n.js";
+import { LANG, alertDate, clock, dayMonthShort, gaugeTimestamp, int, percent1, t, tPlural } from "./i18n.js";
 import { computeUnitStatuses, effectiveAvailableMw, groupOutageProfile, groupRemits, startsIn, unitNumber } from "./remit.js";
 
 const GRAPH_REFRESH_MS = 60_000;
@@ -21,13 +21,12 @@ const DATASETS = {
 const SELECTOR_ORDER = ["b1610", "pn", "weather"];
 const DRAW_ORDER = ["pn", "b1610", "weather"];
 
+// TimeWindow (Constants.kt)
 const TIME_WINDOWS = [
-    { key: "time_window_6h", ms: 6 * HOUR },
     { key: "time_window_24h", ms: 24 * HOUR },
-    { key: "time_window_48h", ms: 48 * HOUR },
     { key: "time_window_7d", ms: 7 * DAY },
     { key: "time_window_1m", ms: 30 * DAY },
-    { key: "time_window_3m", ms: 90 * DAY },
+    { key: "time_window_6m", ms: 6 * 30 * DAY },
     { key: "time_window_all", ms: null },
 ];
 
@@ -48,12 +47,12 @@ const state = {
         loading: true,
         refreshing: false,
         error: false,
-        window: TIME_WINDOWS[TIME_WINDOWS.length - 1],
-        datasets: new Set(["pn"]),
+        // Comme l'app Android : 1 mois, production engagée et réelle
+        window: TIME_WINDOWS[2],
+        datasets: new Set(["pn", "b1610"]),
         pn: null,
         b1610: null,
         weather: null,
-        uou: [],
         gb: null,
         lastFetch: 0,
     },
@@ -104,10 +103,9 @@ function updateRefreshIndicator() {
 
 // ── Onglet Graphique ─────────────────────────────────────────────────────────
 
-const gauge = new Gauge($("gauge"), (value, progress) => {
+const gauge = new Gauge($("gauge"), (value) => {
     $("gauge-value").textContent = t("mw_value", int(value));
-    $("gauge-capacity").textContent = t("gauge_capacity", int(progress * 100), api.SOFIA_MAX_CAPACITY_MW);
-});
+}, { size: 140, stroke: 12 });
 const chart = new TimeChart($("chart"));
 chart.setWindow(state.graph.window.ms, false);
 
@@ -187,12 +185,13 @@ function renderChart() {
     $("chart-empty").hidden = !empty;
     chart.setSeries(left, right);
     chart.canvas.setAttribute("aria-label", [...left, ...right].map((s) => s.label).join(", "));
+    // La production réelle arrive avec une semaine de retard
+    $("chart-subtitle").hidden = !state.graph.datasets.has("b1610");
 }
 
-/** « Donnée d'aujourd'hui, 14:30 » si la donnée date d'aujourd'hui, sinon « Donnée du 17/10 14:30 ». */
+/** « Power committed / today at 2 PM CET » (heure de Paris, comme l'app Android). */
 function dataTimestampText(ms) {
-    if (ms == null) return t("gauge_data_timestamp", "—");
-    return isSameLocalDay(ms, Date.now()) ? t("gauge_data_today", clock(ms)) : t("gauge_data_timestamp", `${dayMonth(ms)} ${clock(ms)}`);
+    return t("gauge_data_timestamp", gaugeTimestamp(ms));
 }
 
 function renderGauge() {
@@ -204,66 +203,20 @@ function renderGauge() {
     $("gauge-time").textContent = dataTimestampText(last >= 0 ? pn.t[last] : null);
 }
 
-function cardTitle(title, subtitle) {
-    return `<div><h2 class="title-medium">${esc(title)}</h2>${subtitle ? `<div class="body-small muted">${esc(subtitle)}</div>` : ""}</div>`;
-}
-
-const localDate = (iso) => {
-    const [y, m, d] = iso.split("-").map(Number);
-    return new Date(y, m - 1, d).getTime();
-};
-
-function todayIso() {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
-/** « 14 prochains jours » : puissance utilisable prévue (UOU2T14D), une barre par jour. */
-function renderNextDays() {
-    const card = $("next-days");
-    const today = todayIso();
-    const shown = state.graph.uou.filter((d) => d.date >= today).slice(0, 14);
-    let body;
-    if (!shown.length) {
-        body = `<p class="body-medium muted">${esc(t("next_days_empty"))}</p>`;
-    } else {
-        const scale = Math.max(1, api.SOFIA_MAX_CAPACITY_MW);
-        const label = (d) => t("next_days_label", dayMonthShort(localDate(d.date)), int(d.mw));
-        const bars = shown
-            .map((d) => {
-                const fraction = Math.min(1, Math.max(0, d.mw / scale));
-                const height = fraction > 0 ? `${Math.max(fraction, 0.07) * 100}%` : "2px";
-                const color = fraction > 0 ? COLORS.availableGreen : COLORS.unavailableRed;
-                return `<span class="bar" style="height:${height};background:${color}" title="${esc(label(d))}"></span>`;
-            })
-            .join("");
-        const ends = [shown[0], shown.length > 1 ? shown[shown.length - 1] : null].filter(Boolean);
-        body = `<div class="bars" role="img" aria-label="${esc(shown.map(label).join(", "))}">${bars}</div>
-            <div class="bar-labels body-small muted">${ends.map((d) => `<span>${esc(label(d))}</span>`).join("")}</div>`;
-    }
-    card.innerHTML = cardTitle(t("next_days_title"), t("next_days_subtitle")) + body;
-}
-
-/** Contexte national (AGWS) : part de Sofia (PN ÷ éolien GB), en pourcentage. */
-function renderGbContext() {
-    const card = $("gb-context");
+/** Part de Sofia (PN) dans l'éolien britannique (en mer + terrestre) au même créneau, en %, ou null. */
+function gbSharePercent() {
     const context = state.graph.gb;
-    if (!context) {
-        card.innerHTML = cardTitle(t("gb_context_title")) + `<p class="body-medium muted">${esc(t("gb_empty"))}</p>`;
-        return;
-    }
-    const wind = context.windOffshoreMw != null ? context.windOffshoreMw + (context.windOnshoreMw ?? 0) : null;
     const pn = state.graph.pn;
-    let sofiaMw = null;
-    if (pn) {
-        const i = lowerBound(pn.t, context.timeFrom);
-        if (pn.t[i] === context.timeFrom) sofiaMw = pn.v[i];
-    }
-    const share = wind != null && wind > 0 && sofiaMw != null ? (sofiaMw / wind) * 100 : null;
-    card.innerHTML =
-        cardTitle(t("gb_context_title")) +
-        `<div class="headline-medium">${esc(share != null ? percent1(share) : "—")}</div>
-        <div class="body-small muted">${esc(t("gb_share_label"))}</div>`;
+    if (!context || context.windOffshoreMw == null || !pn) return null;
+    const wind = context.windOffshoreMw + (context.windOnshoreMw ?? 0);
+    const i = lowerBound(pn.t, context.timeFrom);
+    return wind > 0 && pn.t[i] === context.timeFrom ? (pn.v[i] / wind) * 100 : null;
+}
+
+/** Moitié droite de la carte de la jauge (ProductionGaugeCompactCard). */
+function renderGbShare() {
+    const share = gbSharePercent();
+    $("gb-share-value").textContent = share != null ? percent1(share) : "—";
 }
 
 function renderGraph() {
@@ -278,8 +231,7 @@ function renderGraph() {
     renderDatasetChips();
     renderWindowChips();
     renderChart();
-    renderNextDays();
-    renderGbContext();
+    renderGbShare();
     updateRefreshIndicator();
 }
 
@@ -296,7 +248,6 @@ async function refreshGraph() {
         pn: api.fetchProduction(),
         b1610: api.fetchB1610(),
         weather: api.fetchWeather(),
-        uou: api.fetchUou(),
         gb: api.fetchGbContext(),
     };
     const keys = Object.keys(tasks);
