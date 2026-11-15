@@ -56,6 +56,35 @@ async def fetch_stream(
     return rows
 
 
+async def fetch_stream_by_settlement_date(
+        client: httpx.AsyncClient,
+        dataset: str,
+        time_from: datetime,
+        time_to: datetime,
+) -> list[dict]:
+    """Lignes de `dataset` des settlement days (Europe/London) couvrant time_from..time_to.
+
+    Pour B1610 : depuis le 12/11/2026, Elexon refuse `from`/`to` sur ce stream (400
+    « Either the Settlement Date fields or the Publish Date fields must be set »).
+    Les jours entiers sont renvoyés, bornes incluses ; les upserts sont idempotents.
+    """
+    rows: list[dict] = []
+    day = as_utc(time_from).astimezone(_UK_TZ).date()
+    last_day = as_utc(time_to).astimezone(_UK_TZ).date()
+    chunk_days = STREAM_CHUNK.days
+    while day <= last_day:
+        end = min(day + timedelta(days=chunk_days - 1), last_day)
+        resp = await client.get(
+            f"{INSIGHTS_BASE}/datasets/{dataset}/stream",
+            params={"settlementDateFrom": day.isoformat(), "settlementDateTo": end.isoformat(), "bmUnit": BMU_IDS},
+            timeout=60.0,
+        )
+        resp.raise_for_status()
+        rows.extend(resp.json())
+        day = end + timedelta(days=1)
+    return rows
+
+
 async def fetch_stream_by_publish(
         client: httpx.AsyncClient,
         dataset: str,

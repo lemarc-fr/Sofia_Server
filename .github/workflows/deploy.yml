@@ -1,6 +1,17 @@
 name: Deploy to Raspberry Pi
 
 on:
+  # Déploiement automatique à chaque push sur master, sauf si seuls des fichiers
+  # sans effet sur le serveur changent ; lancement manuel toujours possible.
+  push:
+    branches: [master]
+    paths-ignore:
+      - "**.md"
+      - "**.MD"
+      - ".idea/**"
+      - "dev_utils/**"
+      - "scratch/**"
+      - "test_main.http"
   workflow_dispatch:
 
 # Un seul déploiement à la fois.

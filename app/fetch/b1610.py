@@ -4,7 +4,7 @@ import logging
 from datetime import datetime, timezone
 import httpx
 
-from app.fetch.stream import fetch_stream, london_day_start
+from app.fetch.stream import fetch_stream_by_settlement_date, london_day_start
 from app.utils import BMU_IDS, BACKFILL_START_DEFAULT, HALF_HOUR
 
 logger = logging.getLogger(__name__)
@@ -31,8 +31,8 @@ async def fetch_b1610(
         time_from: datetime,
         time_to: datetime,
 ) -> list[dict]:
-    """B1610 de tous les BMU entre time_from et time_to (UTC), via /stream."""
-    data = await fetch_stream(client, "B1610", time_from, time_to)
+    """B1610 de tous les BMU des settlement days couvrant time_from..time_to (UTC), via /stream."""
+    data = await fetch_stream_by_settlement_date(client, "B1610", time_from, time_to)
     logger.info("[b1610] %s -> %s : %d lignes", time_from, time_to, len(data))
     return _parse_b1610(data)
 
