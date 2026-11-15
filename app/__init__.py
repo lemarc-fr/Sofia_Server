@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.gzip import GZipMiddleware
 
+from app import analytics
 from app.api.routers.pn import router as pn_router
 from app.api.routers.remit import router as remit_router
 from app.api.routers.visual import router as visual_router
@@ -42,6 +43,8 @@ def create_app() -> FastAPI:
     # Les séries JSON (~1 Mo par BMU) se compressent 12 à 24 fois ; OkHttp et URLSession
     # décompressent de façon transparente.
     app.add_middleware(GZipMiddleware, minimum_size=1000)
+    # Statistiques d'usage de l'API dans Umami (app/analytics.py)
+    analytics.install(app)
 
     app.include_router(pn_router)
     app.include_router(remit_router)
