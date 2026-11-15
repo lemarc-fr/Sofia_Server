@@ -4,6 +4,7 @@
 // Safari sur iOS n'a pas d'invite : on explique « Partager → Sur l'écran d'accueil ».
 
 import { t } from "./i18n.js";
+import { logEvent } from "./analytics.js";
 
 const DISMISSED_KEY = "sofia.install.dismissed";
 const $ = (id) => document.getElementById(id);
@@ -85,6 +86,7 @@ export function initPwa() {
         render();
     });
     window.addEventListener("appinstalled", () => {
+        logEvent("pwa_install");
         deferredPrompt = null;
         render();
     });

@@ -5,6 +5,7 @@ import * as api from "./api.js";
 import { TimeChart, lowerBound } from "./chart.js";
 import { Gauge } from "./gauge.js";
 import { initPwa } from "./pwa.js";
+import { initAnalytics, logScreen } from "./analytics.js";
 import { LANG, alertDate, clock, dayMonthShort, gaugeTimestamp, int, percent1, t, tPlural } from "./i18n.js";
 import { computeUnitStatuses, effectiveAvailableMw, groupOutageProfile, groupRemits, startsIn, unitNumber } from "./remit.js";
 
@@ -520,6 +521,8 @@ function parseRoute() {
     return { tab: "graph", alertKey: null };
 }
 
+let lastScreen = null;
+
 function renderRoute(direction = null) {
     const { tab, alertKey } = state.route;
     const visible = alertKey ? "view-detail" : tab === "graph" ? "view-graph" : "view-alerts";
@@ -546,6 +549,8 @@ function renderRoute(direction = null) {
         window.scrollTo(0, scrollByTab[tab] ?? 0);
     }
     updateRefreshIndicator();
+    const screen = alertKey ? "alert_detail" : tab;
+    if (screen !== lastScreen) logScreen((lastScreen = screen));
 }
 
 function selectTab(tab, direction = null) {
@@ -663,3 +668,4 @@ renderAlerts();
 refreshGraph();
 refreshRemits();
 startTimers();
+initAnalytics();

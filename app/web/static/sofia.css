@@ -164,7 +164,8 @@ button {
     min-height: 70vh;
 }
 
-.view.is-loading .page-content {
+.view.is-loading .page-content,
+.view.is-loading .page-footer {
     display: none;
 }
 
