@@ -460,9 +460,7 @@ button {
     gap: 8px;
     height: 32px;
     padding: 0 16px;
-    /* Contraste sur le fond des cartes (--surface-container-highest) : contour franc, sélection
-       teintée de bleu ; la couleur seule ne suffisait pas (sélectionné ≈ fond de la carte) */
-    border: 1px solid color-mix(in srgb, var(--on-surface-variant) 45%, transparent);
+    border: 1px solid var(--outline-variant);
     border-radius: 8px;
     background: transparent;
     color: var(--on-surface-variant);
@@ -483,14 +481,13 @@ button {
 }
 
 .chip[aria-pressed="true"] {
-    border-color: var(--primary);
-    background: color-mix(in srgb, var(--primary) 22%, var(--surface-container-low));
-    color: var(--on-surface);
-    font-weight: 600;
+    border-color: transparent;
+    background: var(--secondary-container);
+    color: var(--on-secondary-container);
 }
 
 .chip[aria-pressed="true"]:hover {
-    background: color-mix(in srgb, var(--primary) 30%, var(--surface-container-low));
+    background: color-mix(in srgb, var(--on-secondary-container) 8%, var(--secondary-container));
 }
 
 .chip-swatch {
@@ -501,10 +498,6 @@ button {
     border-radius: 2px;
 }
 
-/* Jeu de données masqué : pastille creuse */
-.chip[aria-pressed="false"] .chip-swatch {
-    opacity: 0.35;
-}
 
 /* ── Onglet Graphique (GraphScreen.kt) ─────────────────────────────────── */
 
@@ -598,10 +591,14 @@ button {
     gap: 4px;
 }
 
-/* Jeux de données : toute la largeur, et rétrécissent pour tenir sur un petit écran (iPhone SE) */
-.chip-row {
+/* La carte du graphique est une colonne de hauteur fixe : seul le graphique s'adapte. Les rangées
+   de chips défilent en largeur (overflow-x), ce qui annule leur hauteur minimale automatique :
+   sans flex: none, elles pouvaient être écrasées à 0 px, sous le graphique. */
+.chart-card > :not(.chart) {
     flex: none;
 }
+
+/* Jeux de données : toute la largeur, et rétrécissent pour tenir sur un petit écran (iPhone SE) */
 
 .chip-row.fill > .chip {
     flex: 1 1 auto;
@@ -647,9 +644,12 @@ button {
     min-height: 200px;
 }
 
+/* Base 0 et hauteur 0 : la taille intrinsèque du canvas (pixels physiques, 2 à 3 fois sa taille
+   affichée sur un écran Retina ou zoomé) ne pousse jamais la mise en page */
 .chart canvas {
-    flex: 1;
+    flex: 1 1 0;
     min-height: 0;
+    height: 0;
 }
 
 .chart-units {
@@ -663,7 +663,6 @@ button {
 .chart canvas {
     display: block;
     width: 100%;
-    height: 100%;
     touch-action: pan-y;
     cursor: grab;
     user-select: none;
