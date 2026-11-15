@@ -21,12 +21,16 @@ jobs:
 
       - name: Deploy to Raspberry Pi
         run: |
-          ssh -o StrictHostKeyChecking=no -p 18005 Marc@lemarc.fr bash -s << 'EOF'
+          ssh -o StrictHostKeyChecking=no -p 18005 web@lemarc.fr bash -s << 'EOF'
           set -euo pipefail
-          cd /home/Marc/Web/SofiaServer
+          cd /srv/web/sofia
+
+          # Fetch before stopping: if GitHub is unreachable, Sofia keeps running.
+          echo "Fetching latest code..."
+          git fetch --all
 
           echo "Stop service"
-          sudo systemctl stop sofia
+          systemctl stop sofia
 
           # Sauvegarde avant la mise à jour : le démarrage peut migrer le schéma
           # (app/db/database.py). Le service est arrêté, une copie est cohérente.
@@ -42,7 +46,6 @@ jobs:
 
           echo "Pulling latest code..."
           previous=$(git rev-parse --short HEAD)
-          git fetch --all
           git reset --hard origin/master
           echo "Deploying $(git log -1 --format='%h %s') (previous: $previous)"
 
@@ -50,7 +53,7 @@ jobs:
           source .venv/bin/activate
           pip install -q -r requirements.txt
 
-          sudo systemctl start sofia
+          systemctl start sofia
 
           # L'API ne répond qu'après l'éventuelle migration et le backfill de démarrage.
           echo "Waiting for the API..."
@@ -64,8 +67,8 @@ jobs:
           done
 
           echo "The API did not answer within 5 minutes"
-          sudo systemctl status sofia --no-pager -l || true
-          sudo -n journalctl -u sofia -n 80 --no-pager || journalctl -u sofia -n 80 --no-pager || true
-          echo "To roll back: git reset --hard $previous && cp $backup sofia.db && sudo systemctl restart sofia"
+          systemctl status sofia --no-pager -l || true
+          journalctl -u sofia -n 80 --no-pager || true
+          echo "To roll back: git reset --hard $previous && cp $backup sofia.db && systemctl restart sofia"
           exit 1
           EOF
