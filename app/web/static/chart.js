@@ -57,11 +57,17 @@ export function niceScale(lo, hi, maxTicks) {
     return best ?? { lo, hi, step: hi - lo };
 }
 
-/** Valeurs des graduations d'une échelle. */
-function scaleTicks(scale) {
-    const n = Math.round((scale.hi - scale.lo) / scale.step);
-    return Array.from({ length: n + 1 }, (_, i) => scale.lo + i * scale.step);
+/** Valeurs des graduations d'une échelle : multiples du pas dans [lo, hi] (lo n'est pas forcément rond). */
+function scaleTicks(scale, withNegative = true) {
+    const first = Math.ceil((withNegative ? scale.lo : Math.max(scale.lo, 0)) / scale.step - 1e-9);
+    const last = Math.floor(scale.hi / scale.step + 1e-9);
+    const ticks = [];
+    for (let i = first; i <= last; i++) ticks.push(i * scale.step);
+    return ticks;
 }
+
+/** Haut minimal d'un axe : un parc à l'arrêt (que des 0) garde une échelle lisible, pas 0–1 MW. */
+const MIN_AXIS_TOP = { MW: 50, "km/h": 10 };
 
 // Pas de l'axe du temps, alignés sur l'heure locale.
 const TIME_STEPS = [
@@ -272,21 +278,36 @@ export class TimeChart {
         return values.length ? { lo: Math.min(...values), hi: Math.max(...values) } : null;
     }
 
-    /** Échelle d'un axe, sur les valeurs visibles de ses séries (0 en bas, sauf valeurs négatives). */
+    /**
+     * Échelle d'un axe, sur les valeurs visibles de ses séries. Le haut est arrondi (0–125, 0–800…) ;
+     * le bas reste 0, sauf valeurs négatives : l'axe descend alors juste assez pour les montrer,
+     * sans pas entier sous zéro (−8 MW d'autoconsommation donnaient −500 à 500 MW).
+     */
     axisScale(seriesList, maxTicks) {
-        const range = this.visibleRange(seriesList) ?? this.fullRange(seriesList) ?? { lo: 0, hi: 1 };
+        const range = this.visibleRange(seriesList) ?? this.fullRange(seriesList) ?? { lo: 0, hi: 0 };
         const allowNegative = seriesList.some((s) => s.allowNegative);
-        const hi = Math.max(range.hi, 0);
-        // Une valeur négative infime (autoconsommation au compteur, −0,01 MW) ne descend pas l'axe
-        const lo = allowNegative && range.lo < -0.02 * hi ? range.lo : 0;
-        return niceScale(lo, hi, maxTicks);
+        const hi = Math.max(range.hi, MIN_AXIS_TOP[seriesList[0]?.unit] ?? 1);
+        const scale = niceScale(0, hi, maxTicks);
+        // Une valeur négative infime (−0,01 MW au compteur) ne descend pas l'axe
+        if (allowNegative && range.lo < -0.01 * scale.hi) scale.lo = range.lo - 0.03 * (scale.hi - range.lo);
+        scale.labelNegative = scale.lo < 0;
+        return scale;
     }
 
-    /** Échelles : MW à gauche ; à droite, l'autre unité (vent) avec sa propre échelle. */
+    /**
+     * Échelles : MW à gauche ; à droite, l'autre unité (vent) avec sa propre échelle. Les zéros des deux
+     * axes sont à la même hauteur : l'axe qui descend le moins sous zéro est prolongé dans la même
+     * proportion (sans graduation négative si ses valeurs ne le sont jamais).
+     */
     scales(plotHeight) {
         const maxTicks = Math.max(2, Math.min(6, Math.floor(plotHeight / 48)));
         const left = this.axisScale(this.left, maxTicks);
         const right = this.right.length ? this.axisScale(this.right, maxTicks) : null;
+        if (right) {
+            const zero = (s) => -s.lo / (s.hi - s.lo); // part de la hauteur sous zéro
+            const f = Math.max(zero(left), zero(right));
+            for (const s of [left, right]) if (zero(s) < f) s.lo = (-f * s.hi) / (1 - f);
+        }
         return { left, right };
     }
 
@@ -309,9 +330,9 @@ export class TimeChart {
         const bottom = this.height - 26;
         const sc = this.scales(bottom - top);
         const fmtValue = (v) => String(Math.round(v));
-        const leftTicks = scaleTicks(sc.left);
+        const leftTicks = scaleTicks(sc.left, sc.left.labelNegative);
         const leftWidth = Math.max(...leftTicks.map((v) => ctx.measureText(fmtValue(v)).width));
-        const rightTicks = sc.right ? scaleTicks(sc.right) : [];
+        const rightTicks = sc.right ? scaleTicks(sc.right, sc.right.labelNegative) : [];
         const rightWidth = rightTicks.length ? Math.max(...rightTicks.map((v) => ctx.measureText(fmtValue(v)).width)) : 0;
         const plotLeft = Math.ceil(leftWidth) + 10;
         const plotRight = this.width - (sc.right ? Math.ceil(rightWidth) + 10 : 8);

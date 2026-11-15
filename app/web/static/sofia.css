@@ -460,7 +460,9 @@ button {
     gap: 8px;
     height: 32px;
     padding: 0 16px;
-    border: 1px solid var(--outline-variant);
+    /* Contraste sur le fond des cartes (--surface-container-highest) : contour franc, sélection
+       teintée de bleu ; la couleur seule ne suffisait pas (sélectionné ≈ fond de la carte) */
+    border: 1px solid color-mix(in srgb, var(--on-surface-variant) 45%, transparent);
     border-radius: 8px;
     background: transparent;
     color: var(--on-surface-variant);
@@ -481,20 +483,27 @@ button {
 }
 
 .chip[aria-pressed="true"] {
-    border-color: transparent;
-    background: var(--secondary-container);
-    color: var(--on-secondary-container);
+    border-color: var(--primary);
+    background: color-mix(in srgb, var(--primary) 22%, var(--surface-container-low));
+    color: var(--on-surface);
+    font-weight: 600;
 }
 
 .chip[aria-pressed="true"]:hover {
-    background: color-mix(in srgb, var(--on-secondary-container) 8%, var(--secondary-container));
+    background: color-mix(in srgb, var(--primary) 30%, var(--surface-container-low));
 }
 
 .chip-swatch {
+    flex: none;
     width: 12px;
     height: 12px;
     margin: 3px;
     border-radius: 2px;
+}
+
+/* Jeu de données masqué : pastille creuse */
+.chip[aria-pressed="false"] .chip-swatch {
+    opacity: 0.35;
 }
 
 /* ── Onglet Graphique (GraphScreen.kt) ─────────────────────────────────── */
@@ -589,10 +598,34 @@ button {
     gap: 4px;
 }
 
-/* Jeux de données : largeur naturelle + reste réparti, toute la largeur ; défile si ça ne tient pas */
+/* Jeux de données : toute la largeur, et rétrécissent pour tenir sur un petit écran (iPhone SE) */
+.chip-row {
+    flex: none;
+}
+
 .chip-row.fill > .chip {
-    flex: 1 0 auto;
+    flex: 1 1 auto;
+    min-width: 0;
     justify-content: center;
+}
+
+@media (max-width: 400px) {
+    .chip-row.fill {
+        gap: 6px;
+    }
+
+    .chip-row.fill > .chip {
+        gap: 6px;
+        padding: 0 8px 0 6px;
+        font-size: 13px;
+    }
+    .chip-row.centered {
+        gap: 6px;
+    }
+
+    .chip-row.centered > .chip {
+        padding: 0 10px;
+    }
 }
 
 /* Fenêtres de temps centrées */
