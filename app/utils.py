@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from datetime import datetime, time, timedelta, timezone
 import zoneinfo
 from typing import Literal
@@ -29,6 +30,11 @@ BmuId = Literal[
 
 _UK_TZ = zoneinfo.ZoneInfo("Europe/London")
 DB_PATH = "sofia.db"
+
+# Sur Vercel (index.py) : ni disque ni processus permanent. La base est Postgres (DATABASE_URL)
+# et la collecte passe par /internal/collect au lieu d'APScheduler.
+SERVERLESS = os.environ.get("SOFIA_SERVERLESS") == "1"
+DATABASE_URL = os.environ.get("DATABASE_URL", "")
 
 HALF_HOUR = timedelta(minutes=30)
 

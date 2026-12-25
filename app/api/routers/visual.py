@@ -4,10 +4,6 @@ import io
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import HTMLResponse
 
@@ -16,6 +12,15 @@ from app.db import crud
 from app.utils import BACKFILL_START_DEFAULT, SOFIA_BMUS
 
 router = APIRouter(prefix="/visual", tags=["Visualisation"])
+
+
+def _pyplot():
+    """matplotlib, chargé au premier graphique : son import ralentirait chaque démarrage à froid."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    return plt
 
 
 def _as_utc(value: datetime) -> datetime:
@@ -43,6 +48,7 @@ def _plot_base64(
     times = [row["time_from"] for row in filtered_generation]
     values = [row.get("quantity", row.get("total_mw")) for row in filtered_generation]
 
+    plt = _pyplot()
     plt.figure(figsize=(10, 5))
     plt.plot(times, values, label="Generation (MW)")
 
@@ -89,6 +95,7 @@ def _plot_overlay_base64(
     w_times = [row["time_from"] for row in filtered_wind]
     w_values = [row["wind_speed"] for row in filtered_wind]
 
+    plt = _pyplot()
     plt.figure(figsize=(10, 5))
 
     ax1 = plt.gca()
@@ -388,6 +395,7 @@ def _completeness_heatmap_base64(daily: dict) -> str:
     )
     labels = [f"{row['dataset']} {row['bmu_id'] or ''}".strip() for row in rows]
 
+    plt = _pyplot()
     cmap = ListedColormap(plt.get_cmap("RdYlGn")(np.linspace(0, 1, 256)))
     cmap.set_bad("#d9d9d9")
 

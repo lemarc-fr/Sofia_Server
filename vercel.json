@@ -1,0 +1,17 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["fra1"],
+  "functions": {
+    "index.py": {
+      "maxDuration": 300,
+      "excludeFiles": "{test/**,scratch/**,dev_utils/**,systemd/**,.idea/**}"
+    }
+  },
+  "schedules": {
+    "collect": {
+      "schedule": "*/30 * * * *",
+      "path": "/internal/collect",
+      "requestMethod": "GET"
+    }
+  }
+}

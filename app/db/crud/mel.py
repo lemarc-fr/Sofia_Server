@@ -3,12 +3,12 @@
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlmodel import Session, select, func, col
 
 from app.db.crud.totals import get_totals, refresh_totals
 from app.db.models import MelRecord, MelTotalRecord
 from app.db.schemas import MelCreate
+from app.db.upsert import upsert_rows
 from app.utils import utc_naive
 
 
@@ -16,13 +16,7 @@ def upsert_mel_bulk(session: Session, records: list[MelCreate]) -> int:
     """Upsert en lot et recalcul des sommes Sofia des périodes touchées, en un seul commit."""
     if not records:
         return 0
-    table = MelRecord.__table__
-    stmt = sqlite_insert(table)
-    stmt = stmt.on_conflict_do_update(
-        index_elements=[table.c.bmu_id, table.c.time_from],
-        set_={"level_mw": stmt.excluded.level_mw},
-    )
-    session.exec(stmt, params=[r.model_dump() for r in records])
+    upsert_rows(session, MelRecord, [r.model_dump() for r in records])
     times = [r.time_from for r in records]
     refresh_totals(session, MelRecord, MelTotalRecord, "level_mw", min(times), max(times))
     session.commit()

@@ -9,9 +9,9 @@ from datetime import datetime
 from typing import Optional
 
 from sqlalchemy import func, select as sa_select
-from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlmodel import Session, col, select
 
+from app.db.upsert import upsert_statement
 from app.utils import SOFIA_BMUS, utc_naive
 
 
@@ -25,7 +25,6 @@ def refresh_totals(
 ) -> None:
     """Recalcule les sommes entre time_from et time_to (inclus, tout si None). Sans commit."""
     unit = unit_model.__table__
-    total = total_model.__table__
     query = (
         sa_select(unit.c.time_from, func.sum(unit.c[value]), func.count())
         .where(unit.c.bmu_id.in_(SOFIA_BMUS))
@@ -37,12 +36,7 @@ def refresh_totals(
     query = query.group_by(unit.c.time_from)
 
     # La requête a toujours un WHERE : SQLite l'exige pour un upsert depuis un SELECT.
-    stmt = sqlite_insert(total).from_select(["time_from", value, "units"], query)
-    stmt = stmt.on_conflict_do_update(
-        index_elements=[total.c.time_from],
-        set_={value: stmt.excluded[value], "units": stmt.excluded.units},
-    )
-    session.exec(stmt)
+    session.exec(upsert_statement(session, total_model, query=query))
 
 
 def get_totals(

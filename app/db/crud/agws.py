@@ -3,11 +3,11 @@
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlmodel import Session, select, func, col
 
 from app.db.models import AgwsRecord
 from app.db.schemas import AgwsCreate, AgwsLatest
+from app.db.upsert import upsert_rows
 from app.utils import utc_naive
 
 
@@ -15,14 +15,7 @@ def upsert_agws_bulk(session: Session, records: list[AgwsCreate]) -> int:
     """Upsert en lot ; une valeur n'en remplace une autre que si elle est plus récente."""
     if not records:
         return 0
-    table = AgwsRecord.__table__
-    stmt = sqlite_insert(table)
-    stmt = stmt.on_conflict_do_update(
-        index_elements=[table.c.time_from, table.c.psr_type],
-        set_={"quantity": stmt.excluded.quantity, "publish_time": stmt.excluded.publish_time},
-        where=stmt.excluded.publish_time >= table.c.publish_time,
-    )
-    session.exec(stmt, params=[r.model_dump() for r in records])
+    upsert_rows(session, AgwsRecord, [r.model_dump() for r in records], newer_on="publish_time")
     session.commit()
     return len(records)
 

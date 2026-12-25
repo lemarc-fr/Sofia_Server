@@ -3,7 +3,7 @@ from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Query
 
-from app.api.deps import SessionDep
+from app.api.deps import REFRESH_GUARD, SessionDep
 from app.db import crud
 from app.db.schemas import (
     PnResponse,
@@ -31,7 +31,7 @@ def pn_latest_settlement(
         raise HTTPException(400, f"Unknown bmu_id: {bmu_id}")
     return crud.get_latest_settlement_period(session, bmu_id)
 
-@router.post("/refresh")
+@router.post("/refresh", dependencies=REFRESH_GUARD)
 async def force_refresh_pn():
 
     records = await fetch_next_pn()

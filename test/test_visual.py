@@ -2,8 +2,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlmodel import Session, SQLModel, create_engine
-from sqlalchemy.pool import StaticPool
+from sqlmodel import Session
 
 import app as app_module
 from app.db import crud
@@ -24,7 +23,7 @@ class _DummyScheduler:
 
 
 @pytest.fixture(name="client_engine")
-def client_engine_fixture(monkeypatch):
+def client_engine_fixture(monkeypatch, db_engine):
     async def _noop_backfill():
         return None
 
@@ -36,13 +35,7 @@ def client_engine_fixture(monkeypatch):
     monkeypatch.setattr(app_module, "init_db", _noop_init_db)
 
     fastapi_app = app_module.create_app()
-    engine = create_engine(
-        "sqlite:///:memory:",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-    )
-    from app.db import models  # noqa: F401
-    SQLModel.metadata.create_all(engine)
+    engine = db_engine
 
     def _override_get_session():
         with Session(engine) as session:

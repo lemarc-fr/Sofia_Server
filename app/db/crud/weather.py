@@ -3,12 +3,12 @@
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlmodel import Session, select, func, col
 
 from app.db.models import WeatherRecord
 from app.utils import utc_naive
 from app.db.schemas import WeatherCreate, WeatherDateRange, WeatherLatestTimestamp
+from app.db.upsert import upsert_rows
 
 
 def upsert_weather(session: Session, data: WeatherCreate) -> WeatherRecord:
@@ -35,13 +35,7 @@ def upsert_weather_bulk(session: Session, records: list[WeatherCreate]) -> int:
     """
     if not records:
         return 0
-    table = WeatherRecord.__table__
-    stmt = sqlite_insert(table)
-    stmt = stmt.on_conflict_do_update(
-        index_elements=[table.c.time_from],
-        set_={"wind_speed": stmt.excluded.wind_speed},
-    )
-    session.exec(stmt, params=[r.model_dump() for r in records])
+    upsert_rows(session, WeatherRecord, [r.model_dump() for r in records])
     session.commit()
     return len(records)
 

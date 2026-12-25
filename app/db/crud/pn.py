@@ -3,7 +3,6 @@
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlmodel import Session, select, func, col
 
 from app.db.crud.totals import get_totals, refresh_totals
@@ -16,6 +15,7 @@ from app.db.schemas import (
     PnTopProductionPoint,
     PnTopProductionWindows,
 )
+from app.db.upsert import upsert_rows
 
 # ---------------------------------------------------------------------------
 # Upsert
@@ -50,13 +50,7 @@ def upsert_pn_bulk(session: Session, records: list[PnCreate]) -> int:
     """
     if not records:
         return 0
-    table = PnRecord.__table__
-    stmt = sqlite_insert(table)
-    stmt = stmt.on_conflict_do_update(
-        index_elements=[table.c.bmu_id, table.c.time_from],
-        set_={"level_mw": stmt.excluded.level_mw},
-    )
-    session.exec(stmt, params=[r.model_dump() for r in records])
+    upsert_rows(session, PnRecord, [r.model_dump() for r in records])
     times = [r.time_from for r in records]
     refresh_totals(session, PnRecord, PnTotalRecord, "level_mw", min(times), max(times))
     session.commit()
@@ -107,7 +101,7 @@ def get_latest_settlement_period(
     session: Session,
     bmu_id: Optional[str] = None,
 ) -> PnLatestSettlementPeriod:
-    statement = select(PnRecord).order_by(col(PnRecord.time_from).desc())
+    statement = select(PnRecord).order_by(col(PnRecord.time_from).desc(), col(PnRecord.bmu_id))
     if bmu_id:
         statement = statement.where(PnRecord.bmu_id == bmu_id)
 

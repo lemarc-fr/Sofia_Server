@@ -3,11 +3,11 @@
 from datetime import date
 
 from sqlalchemy import func
-from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlmodel import Session, select, col
 
 from app.db.models import UouRecord
 from app.db.schemas import UouCreate, UouResponse
+from app.db.upsert import upsert_rows
 from app.utils import SOFIA_BMUS, SOFIA_TOTAL_ID
 
 
@@ -15,14 +15,7 @@ def upsert_uou_bulk(session: Session, records: list[UouCreate]) -> int:
     """Upsert en lot ; une prévision n'en remplace une autre que si elle est plus récente."""
     if not records:
         return 0
-    table = UouRecord.__table__
-    stmt = sqlite_insert(table)
-    stmt = stmt.on_conflict_do_update(
-        index_elements=[table.c.bmu_id, table.c.forecast_date],
-        set_={"output_usable": stmt.excluded.output_usable, "publish_time": stmt.excluded.publish_time},
-        where=stmt.excluded.publish_time >= table.c.publish_time,
-    )
-    session.exec(stmt, params=[r.model_dump() for r in records])
+    upsert_rows(session, UouRecord, [r.model_dump() for r in records], newer_on="publish_time")
     session.commit()
     return len(records)
 

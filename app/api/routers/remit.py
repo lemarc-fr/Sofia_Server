@@ -3,7 +3,7 @@ from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Query
 
-from app.api.deps import SessionDep
+from app.api.deps import REFRESH_GUARD, SessionDep
 from app.db import crud
 from app.db.schemas import RemitCreate, RemitResponse
 from app.scheduler import refresh_remit
@@ -39,7 +39,7 @@ def get_remit(remit_id: int, session: SessionDep):
     return record
 
 
-@router.post("/refresh")
+@router.post("/refresh", dependencies=REFRESH_GUARD)
 async def force_refresh_remit():
     """Force an immediate re-fetch of all active REMIT records from Elexon API.
 

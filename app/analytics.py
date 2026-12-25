@@ -15,6 +15,9 @@ réponse n'attend jamais Umami, et une erreur d'Umami ne touche pas l'API.
 
 Ignorés : la page web et ses fichiers (suivis par le site « Sofia »), les requêtes
 locales (déploiement, tests) et tout ce qui n'est pas GET. Désactivé si SOFIA_ANALYTICS=0.
+
+Sur Vercel : désactivé tant que SOFIA_UMAMI_URL n'est pas définie (Umami n'est plus sur la même
+machine). Les réponses servies par le cache du CDN ne passent pas ici et ne sont pas comptées.
 """
 
 import asyncio
@@ -24,12 +27,15 @@ import os
 
 import httpx
 from fastapi import FastAPI, Request
+from starlette.background import BackgroundTask
+
+from app.utils import SERVERLESS
 
 logger = logging.getLogger(__name__)
 
 UMAMI_URL = os.environ.get("SOFIA_UMAMI_URL", "http://127.0.0.1:3001/api/send")
 WEBSITE_ID = os.environ.get("SOFIA_UMAMI_WEBSITE_ID", "87ac8755-90a4-4230-9e41-217ac2f3a48b")
-ENABLED = os.environ.get("SOFIA_ANALYTICS", "1") != "0"
+ENABLED = os.environ.get("SOFIA_ANALYTICS", "1") != "0" and (not SERVERLESS or "SOFIA_UMAMI_URL" in os.environ)
 
 # Page web et ses fichiers : déjà mesurés par le site Umami « Sofia » (analytics.js)
 WEB_PATHS = {"/", "/privacy", "/sw.js", "/favicon.ico"}
@@ -54,15 +60,21 @@ def classify(user_agent: str) -> tuple[str, str]:
     return "Other", ua
 
 
+def _client_ip(request: Request) -> str:
+    if SERVERLESS:
+        # Écrit par le proxy de Vercel, qui remplace la valeur envoyée par le client
+        return request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+    return request.client.host if request.client else ""
+
+
 def _is_tracked(request: Request) -> bool:
     if request.method != "GET":
         return False
     path = request.url.path
     if path in WEB_PATHS or path.startswith(WEB_PREFIXES):
         return False
-    host = request.client.host if request.client else ""
     try:
-        return not ipaddress.ip_address(host).is_loopback
+        return not ipaddress.ip_address(_client_ip(request)).is_loopback
     except ValueError:
         return False  # « testclient » des tests
 
@@ -96,8 +108,12 @@ def install(app: FastAPI) -> None:
             }
             if language:
                 payload["language"] = language
-            headers = {"User-Agent": user_agent, "X-Forwarded-For": request.client.host}
-            task = asyncio.create_task(_send(payload, headers))
-            _tasks.add(task)
-            task.add_done_callback(_tasks.discard)
+            headers = {"User-Agent": user_agent, "X-Forwarded-For": _client_ip(request)}
+            if SERVERLESS:
+                # Rattaché à la réponse : une tâche libre serait gelée avec la fonction.
+                response.background = BackgroundTask(_send, payload, headers)
+            else:
+                task = asyncio.create_task(_send(payload, headers))
+                _tasks.add(task)
+                task.add_done_callback(_tasks.discard)
         return response

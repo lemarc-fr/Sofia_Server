@@ -1,16 +1,31 @@
-"""Tables SQLite.
+"""Tables (SQLite sur le Raspberry Pi, Postgres / Neon sur Vercel).
 
 Les séries (pn, b1610, weather) ne stockent que le début de chaque pas de temps :
 la fin (+30 min, +1 h pour le vent) et le numéro de settlement period s'en
-déduisent (voir app.utils.settlement_period). Ce sont des tables WITHOUT ROWID :
+déduisent (voir app.utils.settlement_period). Sous SQLite, ce sont des tables WITHOUT ROWID :
 les lignes sont rangées directement dans l'index de la clé primaire.
 """
 
 from datetime import date, datetime, timedelta
 from typing import Optional
+from sqlalchemy import DateTime
+from sqlalchemy.types import TypeDecorator
 from sqlmodel import Field, SQLModel
 
-from app.utils import HALF_HOUR, SOFIA_TOTAL_ID, settlement_period as _settlement_period
+from app.utils import HALF_HOUR, SOFIA_TOTAL_ID, settlement_period as _settlement_period, utc_naive
+
+
+class UtcDateTime(TypeDecorator):
+    """Date stockée en UTC sans fuseau, quel que soit le fuseau de la valeur écrite.
+
+    SQLite ignore le fuseau d'une valeur, mais Postgres la convertirait dans celui de la session.
+    """
+
+    impl = DateTime
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect):
+        return None if value is None else utc_naive(value)
 
 
 class _HalfHourMixin:
@@ -40,6 +55,7 @@ class PnRecord(_HalfHourMixin, SQLModel, table=True):
         description="BMU identifier",
     )
     time_from: datetime = Field(
+        sa_type=UtcDateTime,
         primary_key=True,
         description="Start of the settlement period (UTC)",
     )
@@ -59,30 +75,31 @@ class RemitRecord(SQLModel, table=True):
     """REMIT unavailability notice."""
 
     __tablename__ = "remit"
+    # Pas de longueur maximale : Postgres refuserait un texte Elexon trop long, SQLite non.
 
     id: int = Field()
-    mrid: str = Field(primary_key=True, max_length=128)
+    mrid: str = Field(primary_key=True)
     revision_number: int = Field(default=0)
-    bmu_id: str = Field(max_length=32, index=True)
-    participant_id: str = Field(max_length=64, default="")
-    asset_id: str = Field(max_length=64, default="")
-    asset_type: str = Field(max_length=64, default="")
-    unavailability_type: str = Field(max_length=64, default="")
-    event_type: str = Field(max_length=128, default="")
-    message_type: str = Field(max_length=128, default="")
-    message_heading: str = Field(max_length=256, default="")
-    fuel_type: str = Field(max_length=64, default="")
+    bmu_id: str = Field(index=True)
+    participant_id: str = Field(default="")
+    asset_id: str = Field(default="")
+    asset_type: str = Field(default="")
+    unavailability_type: str = Field(default="")
+    event_type: str = Field(default="")
+    message_type: str = Field(default="")
+    message_heading: str = Field(default="")
+    fuel_type: str = Field(default="")
     normal_capacity_mw: Optional[float] = Field(default=None)
     available_capacity_mw: Optional[float] = Field(default=None)
     unavailable_capacity_mw: Optional[float] = Field(default=None)
-    event_status: str = Field(max_length=32, default="", index=True)
-    event_start_time: Optional[datetime] = Field(default=None)
-    event_end_time: Optional[datetime] = Field(default=None)
-    duration_uncertainty: str = Field(max_length=64, default="")
-    cause: str = Field(max_length=128, default="")
+    event_status: str = Field(default="", index=True)
+    event_start_time: Optional[datetime] = Field(sa_type=UtcDateTime, default=None)
+    event_end_time: Optional[datetime] = Field(sa_type=UtcDateTime, default=None)
+    duration_uncertainty: str = Field(default="")
+    cause: str = Field(default="")
     related_information: str = Field(default="")
-    publish_time: Optional[datetime] = Field(default=None)
-    created_time: Optional[datetime] = Field(default=None)
+    publish_time: Optional[datetime] = Field(sa_type=UtcDateTime, default=None)
+    created_time: Optional[datetime] = Field(sa_type=UtcDateTime, default=None)
     outage_profile: str = Field(default="")   # JSON string
     raw_json: str = Field(default="")         # JSON string brut
 
@@ -106,6 +123,7 @@ class WeatherRecord(SQLModel, table=True):
     __table_args__ = {"sqlite_with_rowid": False}
 
     time_from: datetime = Field(
+        sa_type=UtcDateTime,
         primary_key=True,
         description="Start of the hour (UTC)",
     )
@@ -129,6 +147,7 @@ class B1610Record(_HalfHourMixin, SQLModel, table=True):
         description="BMU identifier",
     )
     time_from: datetime = Field(
+        sa_type=UtcDateTime,
         primary_key=True,
         description="Start of the settlement period (UTC)",
     )
@@ -155,6 +174,7 @@ class PnTotalRecord(_TotalMixin, SQLModel, table=True):
     __tablename__ = "pn_total"
     __table_args__ = {"sqlite_with_rowid": False}
     time_from: datetime = Field(
+        sa_type=UtcDateTime,
         primary_key=True,
         description="Start of the settlement period (UTC)",
     )
@@ -168,6 +188,7 @@ class B1610TotalRecord(_TotalMixin, SQLModel, table=True):
     __tablename__ = "b1610_total"
     __table_args__ = {"sqlite_with_rowid": False}
     time_from: datetime = Field(
+        sa_type=UtcDateTime,
         primary_key=True,
         description="Start of the settlement period (UTC)",
     )
@@ -190,6 +211,7 @@ class MelRecord(_HalfHourMixin, SQLModel, table=True):
         description="BMU identifier",
     )
     time_from: datetime = Field(
+        sa_type=UtcDateTime,
         primary_key=True,
         description="Start of the settlement period (UTC)",
     )
@@ -204,6 +226,7 @@ class MelTotalRecord(_TotalMixin, SQLModel, table=True):
     __tablename__ = "mel_total"
     __table_args__ = {"sqlite_with_rowid": False}
     time_from: datetime = Field(
+        sa_type=UtcDateTime,
         primary_key=True,
         description="Start of the settlement period (UTC)",
     )
@@ -223,7 +246,7 @@ class UouRecord(SQLModel, table=True):
     bmu_id: str = Field(primary_key=True, max_length=32, description="BMU identifier")
     forecast_date: date = Field(primary_key=True, description="Day of the forecast")
     output_usable: float = Field(description="Output usable, MW")
-    publish_time: datetime = Field(description="Publication of this forecast (UTC)")
+    publish_time: datetime = Field(sa_type=UtcDateTime, description="Publication of this forecast (UTC)")
 
 
 # ---------------------------------------------------------------------------
@@ -235,7 +258,7 @@ class AgwsRecord(_HalfHourMixin, SQLModel, table=True):
 
     __tablename__ = "agws"
     __table_args__ = {"sqlite_with_rowid": False}
-    time_from: datetime = Field(primary_key=True, description="Start of the settlement period (UTC)")
+    time_from: datetime = Field(sa_type=UtcDateTime, primary_key=True, description="Start of the settlement period (UTC)")
     psr_type: str = Field(primary_key=True, max_length=32, description="Wind Offshore, Wind Onshore or Solar")
     quantity: float = Field(description="Generation, MW")
-    publish_time: datetime = Field(description="Publication of this value (UTC)")
+    publish_time: datetime = Field(sa_type=UtcDateTime, description="Publication of this value (UTC)")

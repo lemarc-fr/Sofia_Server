@@ -69,7 +69,7 @@ def get_active_remits(
             (RemitRecord.event_end_time == None)  # noqa: E711
             | (col(RemitRecord.event_end_time) > utc_naive(reference_time))
         )
-        .order_by(col(RemitRecord.event_start_time))
+        .order_by(col(RemitRecord.event_start_time).nulls_first())
     )
     return list(session.exec(statement).all())
 
@@ -98,7 +98,7 @@ def list_remits(
 
     statement = (
         statement
-        .order_by(col(RemitRecord.publish_time).desc())
+        .order_by(col(RemitRecord.publish_time).desc().nulls_last(), col(RemitRecord.id))
         .offset(offset)
         .limit(limit)
     )

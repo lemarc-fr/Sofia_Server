@@ -1,11 +1,11 @@
 """Tests rapides de la couche DB (pytest).
 
-Utilise une DB SQLite en mémoire — aucun fichier créé sur disque.
+Utilise une DB SQLite en mémoire — aucun fichier créé sur disque (ou Postgres, voir conftest.py).
 """
 
 import pytest
 from datetime import datetime, timezone
-from sqlmodel import Session, SQLModel, create_engine
+from sqlmodel import Session
 
 # Patch DB_PATH avant import du reste
 import app.utils as _config
@@ -17,14 +17,8 @@ from app.db.schemas import PnCreate, RemitCreate
 
 
 @pytest.fixture(name="session")
-def session_fixture():
-    engine = create_engine(
-        "sqlite:///:memory:",
-        connect_args={"check_same_thread": False},
-    )
-    import app.db.models  # noqa: F401 — enregistre les modèles
-    SQLModel.metadata.create_all(engine)
-    with Session(engine) as session:
+def session_fixture(db_engine):
+    with Session(db_engine) as session:
         yield session
 
 

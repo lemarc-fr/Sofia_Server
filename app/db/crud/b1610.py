@@ -1,7 +1,6 @@
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlmodel import Session, select, func, col
 
 from app.db.crud.totals import get_totals, refresh_totals
@@ -10,6 +9,7 @@ from app.utils import utc_naive
 from app.db.schemas import (
     B1610TopProductionPoint, B1610TopProductionWindows, B1610LatestSettlementPeriod, B1610Create
 )
+from app.db.upsert import upsert_rows
 
 # ---------------------------------------------------------------------------
 # Upsert
@@ -39,13 +39,7 @@ def upsert_b1610_bulk(session: Session, records: list[B1610Create]) -> int:
     """
     if not records:
         return 0
-    table = B1610Record.__table__
-    stmt = sqlite_insert(table)
-    stmt = stmt.on_conflict_do_update(
-        index_elements=[table.c.bmu_id, table.c.time_from],
-        set_={"quantity": stmt.excluded.quantity},
-    )
-    session.exec(stmt, params=[r.model_dump() for r in records])
+    upsert_rows(session, B1610Record, [r.model_dump() for r in records])
     times = [r.time_from for r in records]
     refresh_totals(session, B1610Record, B1610TotalRecord, "quantity", min(times), max(times))
     session.commit()
@@ -138,7 +132,7 @@ def get_latest_settlement_period_b1610(
     session: Session,
     bmu_id: Optional[str] = None,
 ) -> B1610LatestSettlementPeriod:
-    statement = select(B1610Record).order_by(col(B1610Record.time_from).desc())
+    statement = select(B1610Record).order_by(col(B1610Record.time_from).desc(), col(B1610Record.bmu_id))
     if bmu_id:
         statement = statement.where(B1610Record.bmu_id == bmu_id)
 

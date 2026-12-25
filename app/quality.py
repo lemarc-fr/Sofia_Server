@@ -110,17 +110,21 @@ def _load(session: Session):
     def rows(sql):
         return dbapi.execute(sql).fetchall()
 
+    def instant(at) -> datetime:
+        # SQLite rend le texte stocké, Postgres un datetime
+        return at if isinstance(at, datetime) else datetime.fromisoformat(at)
+
     series = defaultdict(dict)
     for bmu, at, value in rows(f"SELECT bmu_id, time_from, level_mw FROM {PnRecord.__tablename__}"):
-        series[("pn", bmu)][datetime.fromisoformat(at)] = value
+        series[("pn", bmu)][instant(at)] = value
     for bmu, at, value in rows(f"SELECT bmu_id, time_from, quantity FROM {B1610Record.__tablename__}"):
-        series[("b1610", bmu)][datetime.fromisoformat(at)] = value * 2  # MWh par demi-heure -> MW moyens
+        series[("b1610", bmu)][instant(at)] = value * 2  # MWh par demi-heure -> MW moyens
     for at, value in rows(f"SELECT time_from, wind_speed FROM {WeatherRecord.__tablename__}"):
-        series[("weather", None)][datetime.fromisoformat(at)] = value
+        series[("weather", None)][instant(at)] = value
     for at, value, units in rows(f"SELECT time_from, level_mw, units FROM {PnTotalRecord.__tablename__}"):
-        series[("pn_total", None)][datetime.fromisoformat(at)] = (value, units)
+        series[("pn_total", None)][instant(at)] = (value, units)
     for at, value, units in rows(f"SELECT time_from, quantity, units FROM {B1610TotalRecord.__tablename__}"):
-        series[("b1610_total", None)][datetime.fromisoformat(at)] = (value * 2, units)
+        series[("b1610_total", None)][instant(at)] = (value * 2, units)
     return series
 
 

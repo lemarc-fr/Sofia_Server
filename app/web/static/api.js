@@ -20,8 +20,11 @@ async function getJson(path, params = {}) {
     return response.json();
 }
 
+/** Jusqu'à la fin de la demi-heure en cours : mêmes données, et une URL que le CDN peut garder. */
 function historyRange() {
-    return { time_from: HISTORY_START, time_to: new Date().toISOString() };
+    const halfHour = 30 * 60 * 1000;
+    const end = new Date(Math.ceil(Date.now() / halfHour) * halfHour);
+    return { time_from: HISTORY_START, time_to: end.toISOString().replace(".000Z", "Z") };
 }
 
 /** Série triée { t: [ms], v: [valeur] } (GraphPoint, positionné à son début). */

@@ -16,6 +16,7 @@ from app.api.routers.uou import router as uou_router
 from app.api.routers.agws import router as agws_router
 from app.db.database import init_db
 from app.scheduler import create_scheduler, run_backfill
+from app.utils import SERVERLESS
 from app.web import router as web_router, static_files
 
 logger = logging.getLogger(__name__)
@@ -25,6 +26,11 @@ def create_app() -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        if SERVERLESS:
+            # Une instance démarre à chaque pic de trafic : ni migration, ni backfill, ni scheduler.
+            yield
+            return
+
         init_db()
         logger.info("[startup] Database initialised")
 
@@ -45,6 +51,9 @@ def create_app() -> FastAPI:
     app.add_middleware(GZipMiddleware, minimum_size=1000)
     # Statistiques d'usage de l'API dans Umami (app/analytics.py)
     analytics.install(app)
+    if SERVERLESS:
+        from app import serverless
+        serverless.install(app)
 
     app.include_router(pn_router)
     app.include_router(remit_router)

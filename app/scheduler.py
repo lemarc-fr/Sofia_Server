@@ -1,12 +1,14 @@
-"""Tâches périodiques et backfill au démarrage."""
+"""Tâches périodiques et backfill au démarrage.
+
+Sur le Raspberry Pi : run_backfill au démarrage, puis APScheduler (create_scheduler).
+Sur Vercel : collect(), appelée toutes les 30 min (app/serverless.py).
+"""
 
 import logging
 from datetime import datetime, timezone, timedelta
 from typing import Optional
 
 import httpx
-from apscheduler.schedulers.asyncio import AsyncIOScheduler
-from apscheduler.triggers.cron import CronTrigger
 from sqlmodel import Session
 
 from app.db.database import engine
@@ -69,6 +71,7 @@ def _save_remit_list(records: list[dict]) -> int:
                 crud.insert_remit(session, RemitCreate(**item))
                 saved += 1
             except Exception as exc:
+                session.rollback()  # sinon Postgres refuse aussi les avis suivants
                 logger.warning("REMIT save error for %s: %s", item.get("id"), exc)
     return saved
 
@@ -218,6 +221,20 @@ async def refresh_agws(since: Optional[datetime] = None) -> int:
     logger.info("[agws] refresh : %d records saved", saved)
     return saved
 
+
+async def catch_up_agws() -> int:
+    """AGWS depuis la dernière publication en base (ou le début)."""
+    with Session(engine) as session:
+        latest = crud.get_latest_agws_publish(session)
+    return await refresh_agws(_refetch_start(latest, AGWS_REFETCH))
+
+
+async def resync_b1610() -> int:
+    """Re-télécharge tous les B1610 : comble les trous et récupère les révisions tardives."""
+    async with httpx.AsyncClient() as client:
+        records = await fetch_b1610_backfill(client, dateTo=datetime.now(timezone.utc))
+    return _save_b1610_list(records)
+
 # ---------------------------------------------------------------------------
 # Jobs scheduler
 # ---------------------------------------------------------------------------
@@ -261,6 +278,46 @@ async def job_fetch_weather() -> None:
         await refresh_weather()
     except Exception as exc:
         logger.error("[scheduler] job_fetch_weather failed: %s", exc, exc_info=True)
+
+
+# ---------------------------------------------------------------------------
+# Collecte sans processus permanent (Vercel)
+# ---------------------------------------------------------------------------
+
+async def collect(now: Optional[datetime] = None) -> dict[str, Optional[int]]:
+    """Un passage de collecte : {jeu de données: lignes reçues, ou None en cas d'échec}.
+
+    Tout tient dans un seul passage pour ne réveiller Neon qu'une fois. Appelée à :00 et :30
+    avec jusqu'à 15 min de retard (plan gratuit de Vercel) : le passage de la première
+    demi-heure fait aussi les tâches horaires. Chaque fetch repart du dernier point en base,
+    un passage manqué est donc rattrapé par le suivant.
+    """
+    now = now or datetime.now(timezone.utc)
+
+    async def pn():
+        records = await fetch_next_pn()
+        return None if records is None else len(records)
+
+    async def b1610():
+        records = await fetch_next_b1610()
+        return None if records is None else len(records)
+
+    jobs = {"pn": pn, "mel": fetch_next_mel, "agws": catch_up_agws}
+    if now.minute < 30:
+        jobs |= {"b1610": b1610, "remit": refresh_remit, "weather": refresh_weather, "uou2t14d": refresh_uou}
+        # Le Raspberry Pi le fait à chaque démarrage ; ici, le dimanche à 3 h UTC.
+        if now.weekday() == 6 and now.hour == 3:
+            jobs["b1610"] = resync_b1610
+
+    saved: dict[str, Optional[int]] = {}
+    for name, job in jobs.items():
+        try:
+            saved[name] = await job()
+        except Exception as exc:
+            logger.error("[collect] %s failed: %s", name, exc, exc_info=True)
+            saved[name] = None
+    logger.info("[collect] %s", saved)
+    return saved
 
 
 # ---------------------------------------------------------------------------
@@ -319,12 +376,7 @@ async def run_backfill() -> None:
     # Quelques requêtes /stream et un upsert en lot (quelques secondes) :
     # comble les trous éventuels et récupère les révisions des settlement runs.
     try:
-        async with httpx.AsyncClient() as client:
-            b1610_records = await fetch_b1610_backfill(
-                client,
-                dateTo=now,
-            )
-        saved = _save_b1610_list(b1610_records)
+        saved = await resync_b1610()
         logger.info("[startup] B1610 backfill : %d records saved", saved)
     except Exception as exc:
         logger.error("[startup] B1610 backfill failed: %s", exc, exc_info=True)
@@ -351,13 +403,8 @@ async def run_backfill() -> None:
         logger.error("[startup] UOU2T14D backfill failed: %s", exc, exc_info=True)
 
     # --- AGWS : depuis la dernière publication en base (ou le début) ---
-    with Session(engine) as session:
-        latest_agws = crud.get_latest_agws_publish(session)
     try:
-        since = BACKFILL_START_DEFAULT
-        if latest_agws is not None:
-            since = latest_agws.replace(tzinfo=timezone.utc) - AGWS_REFETCH
-        saved = await refresh_agws(since)
+        saved = await catch_up_agws()
         logger.info("[startup] AGWS backfill : %d records saved", saved)
     except Exception as exc:
         logger.error("[startup] AGWS backfill failed: %s", exc, exc_info=True)
@@ -369,7 +416,10 @@ async def run_backfill() -> None:
 # Scheduler
 # ---------------------------------------------------------------------------
 
-def create_scheduler() -> AsyncIOScheduler:
+def create_scheduler():
+    from apscheduler.schedulers.asyncio import AsyncIOScheduler
+    from apscheduler.triggers.cron import CronTrigger
+
     scheduler = AsyncIOScheduler(timezone="UTC")
 
     scheduler.add_job(

@@ -1,6 +1,8 @@
-"""Connexion SQLite via SQLModel / SQLAlchemy.
+"""Connexion à la base via SQLModel / SQLAlchemy.
 
-Utilise un engine synchrone (sqlite) — suffisant pour une API FastAPI
+SQLite par défaut (fichier sofia.db), Postgres si DATABASE_URL est définie (Neon, sur Vercel).
+
+Utilise un engine synchrone — suffisant pour une API FastAPI
 qui fait des fetches périodiques plutôt que de la haute concurrence.
 Si besoin d'async plus tard : remplacer par create_async_engine + aiosqlite.
 """
@@ -9,22 +11,42 @@ import logging
 import sqlite3
 from typing import Generator
 
+from sqlalchemy import Engine
 from sqlalchemy.schema import CreateTable
 from sqlmodel import SQLModel, Session, create_engine
 
-from app.utils import DB_PATH
+from app.utils import DATABASE_URL, DB_PATH, SERVERLESS
 
 logger = logging.getLogger(__name__)
 
-# check_same_thread=False est requis pour SQLite avec FastAPI
-# (plusieurs threads peuvent partager l'engine via le pool).
-connect_args = {"check_same_thread": False}
 
-engine = create_engine(
-    f"sqlite:///{DB_PATH}",
-    connect_args=connect_args,
-    echo=False,          # passer à True pour debug SQL
-)
+def postgres_engine(url: str) -> Engine:
+    """Engine Postgres pour une URL Neon (postgres://… ou postgresql://…)."""
+    _, _, rest = url.partition("://")
+    return create_engine(
+        f"postgresql+psycopg://{rest}",
+        # Neon coupe les connexions quand il se met en veille : on les vérifie avant usage.
+        pool_pre_ping=True,
+        pool_size=2,
+        max_overflow=8,
+        connect_args={
+            "connect_timeout": 15,       # réveil de Neon compris
+            "prepare_threshold": None,   # pas de requêtes préparées à travers le pooler de Neon
+        },
+    )
+
+
+def _create_engine() -> Engine:
+    if DATABASE_URL:
+        return postgres_engine(DATABASE_URL)
+    if SERVERLESS:
+        raise RuntimeError("DATABASE_URL is required on Vercel: there is no persistent disk for SQLite")
+    # check_same_thread=False est requis pour SQLite avec FastAPI
+    # (plusieurs threads peuvent partager l'engine via le pool).
+    return create_engine(f"sqlite:///{DB_PATH}", connect_args={"check_same_thread": False})
+
+
+engine = _create_engine()
 
 # Version du schéma, enregistrée dans PRAGMA user_version.
 #   1 (ou 0) : séries avec time_to, settlement_period et source
@@ -109,6 +131,11 @@ def init_db() -> None:
     """
     # L'import déclenche l'enregistrement des modèles dans la metadata SQLModel.
     import app.db.models  # noqa: F401
+
+    if engine.dialect.name != "sqlite":
+        # Base créée directement au schéma courant (voir app/db/transfer.py)
+        SQLModel.metadata.create_all(engine)
+        return
 
     from app.db.crud.totals import refresh_totals
     from app.db.models import B1610Record, B1610TotalRecord, PnRecord, PnTotalRecord
